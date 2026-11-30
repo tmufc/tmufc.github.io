@@ -242,7 +242,7 @@ function curTab(){const full=FULL.includes(ME.role);
 // 画面全体（ドキュメント）をスクロールさせず、本文だけをスクロールさせる。
 // iPhoneでスクロール時に下のメニューが揺れたり途中に残ったりするのを防ぐ。
 function shellMode(){if(document.documentElement.classList.contains('shell'))return;const S=document.body,y0=window.scrollY;
-  const st=document.createElement('style');st.textContent='html.shell{height:100%;overflow:hidden;overscroll-behavior:none}html.shell body{position:fixed;top:0;left:0;right:0;bottom:0;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}';document.head.appendChild(st);
+  const st=document.createElement('style');st.textContent='html.shell{height:100%;overflow:hidden;overscroll-behavior:none}html.shell body{position:fixed;top:0;left:0;right:0;bottom:0;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}html.shell body.has-tabbar .submit{bottom:0}';document.head.appendChild(st);
   document.documentElement.classList.add('shell');
   const to=(x,y)=>{if(x&&typeof x==='object')S.scrollTo(x);else S.scrollTo(+x||0,+y||0);};
   const by=(x,y)=>{if(x&&typeof x==='object')S.scrollBy(x);else S.scrollBy(+x||0,+y||0);};
