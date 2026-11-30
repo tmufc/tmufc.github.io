@@ -200,6 +200,7 @@ function reviewCard(){
 function view(){
   const nm=C.isPlayer?(C.myName||'').split(/[\s　]/)[0]:(C.myName||'').split(/[\s　]/)[0];
   $('#main').innerHTML=`<div class="hi">${dateTxt}<b>${C.isPlayer?`${greet}、${esc(nm)}さん`:'今日のチーム'}</b></div>
+${C.vision?C.vision.card(C.countdown,C.passion):''}
 ${C.isPlayer&&!C.isStaff?todoCard()+todayCard():todayCard()}
 ${C.isStaff?staffCard():''}
 ${C.isPlayer&&C.isStaff?todoCard():''}
@@ -209,7 +210,9 @@ ${reviewCard()}
 <p class="note" style="margin-top:14px">右上の ↻ を押すと最新になります。</p>`;
   const pe=$('#pend');if(pe)pe.onclick=()=>C.openUsers();
   const tm=$('#trm');if(tm)tm.onclick=e=>{e.preventDefault();C.showMenu((C.trPub||[])[0]);};
+  const vc=document.querySelector('[data-vision]');if(vc)vc.onclick=()=>C.vision.open();
 }
+window.TMU_onVision=view;
 view();
 });
 </script>

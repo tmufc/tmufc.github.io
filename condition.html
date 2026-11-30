@@ -103,6 +103,7 @@ h2 small{font-size:12px;font-weight:400;color:var(--sub)}
 .parts button.on{background:var(--blue);border-color:var(--blue);color:#fff}
 .in{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;font-size:16px}
 textarea.in{min-height:72px;resize:vertical}
+.amdone{background:#E6F4EC;border:1px solid var(--ok);border-radius:14px;padding:14px 16px;margin:10px 0 4px}.amdone .h{color:var(--ok);font-weight:800;font-size:15px;display:flex;justify-content:space-between;align-items:baseline}.amdone .h small{font-weight:400;color:var(--sub);font-size:12px}.amdone .wt{font-size:11px;color:var(--sub);margin-top:8px}.amdone .ww{font-size:15px;font-weight:700;line-height:1.55;margin-top:2px}.amdone .c{font-size:13px;color:var(--sub);margin-top:6px}.amdone .c b{color:var(--ink);font-size:16px}
 .submit{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,var(--bg) 30%);padding:16px 0 4px}
 /* staff */
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
@@ -149,6 +150,15 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--sel)}
 .pmin{font-size:18px;margin-left:4px}.pmin small{font-size:12px;color:var(--sub)}
 .pn{margin:6px 0 0;font-size:14px;white-space:pre-wrap;word-break:break-word}
 .pa{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.fire{position:relative;display:inline-flex;align-items:center;gap:5px;border:1.5px solid #E8590C;color:#E8590C;background:var(--surface);border-radius:999px;padding:5px 13px;font-size:13px;font-weight:700;min-height:34px}
+.fire .num{font-weight:800}.fire .flm{width:17px;height:17px}
+.fire.on{background:linear-gradient(135deg,#FF8A00,#E8290C);color:#fff;border-color:transparent;box-shadow:0 2px 8px rgba(232,41,12,.35)}
+.fire.on.gold{background:linear-gradient(135deg,#F6C445,#C98A12);box-shadow:0 2px 8px rgba(201,138,18,.4)}
+.fire.pop{animation:fpop .4s ease}@keyframes fpop{0%{transform:scale(1)}40%{transform:scale(1.15)}100%{transform:scale(1)}}
+.fpart{position:absolute;bottom:60%;width:16px;height:16px;color:#FF6A00;pointer-events:none;animation:fup var(--d,.7s) ease-out forwards}.fpart .flm{width:16px;height:16px}
+@keyframes fup{0%{transform:translate(0,0) scale(.6);opacity:1}100%{transform:translate(var(--dx,0),-46px) scale(1.15);opacity:0}}
+.firers{color:#C2410C}.firers .flm{width:15px;height:15px;color:#E8590C}.firers.gold .flm{color:#D4A017}.firers b{color:#B7791F}
+.kfire b{color:#E8590C}
 .likers{display:flex;align-items:center;gap:5px;border:0;background:none;padding:0;margin-top:8px;font-size:12px;color:var(--sub);text-align:left}
 .likers svg{width:14px;height:14px;flex:0 0 auto;color:var(--blue)}
 .likers span{text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
@@ -354,6 +364,8 @@ function pHome(me){
   const card=(k,t,sub,state,cls)=>`<button data-form="${k}" class="${cls||''}"><b>${t}</b><small>${sub}</small><span class="st">${state}</span></button>`;
   const yd=ent(ds(addD(TODAY,-1)),me.id);
   return `<div class="hello"><div class="d">${mdw(T)}</div><div class="n">${esc(me.name)}さん</div><div class="d" style="margin-top:2px">今日の入力</div>${FIELD}</div>
+${e.am&&window.TMU_V?(()=>{const V=window.TMU_V,w=V.word(T),v=V.vis;const n=v.open&&T<=v.open?V.daysTo(T,v.open):null;
+  return `<div class="amdone"><div class="h">✓ 朝のチェックを送信しました<small>${esc(e.am.at||'')}</small></div>${w?`<div class="wt">${esc(w.tag)}</div><div class="ww">${w.plain?esc(w.text):V.qtHtml(w.text)}</div>`:''}${n!=null?`<div class="c">${esc(v.openLabel||'開幕')}まで あと <b>${n}</b> 日</div>`:''}</div>`;})():''}
 ${inj?`<div class="injbox card"><b style="color:var(--red)">ケガ：${STG[inj.stage]}</b>　${esc(inj.part)}<br><small style="color:var(--sub)">${STGD[inj.stage]}${inj.notes[inj.stage]?'：'+esc(inj.notes[inj.stage]):''}。完全合流の予定は${mdx(plan(inj)[3])}です。</small></div>`:''}
 ${(()=>{const a=e.am;const m3=days(3).reduce((s,d)=>s+selfOn(me.id,d).reduce((t,x)=>t+x.min,0),0);return a&&a.fat>=4&&m3>=90?`<div class="card pad nudge"><b>疲れがたまっているようです</b><br><small>ここ3日の自主トレは${m3}分です。今日は休んだり、ケアに切り替えたりするのも大事な取り組みです。</small></div>`:'';})()}
 <div class="todo">
@@ -369,7 +381,7 @@ ${(()=>{const miss=[1,2,3,4,5,6,7].map(i=>ds(addD(TODAY,-i))).filter(d=>!ent(d,m
 function pRecord(me){const D=days(14),lab=D.map((d,i)=>i%2===1?md(d):'');const ams=D.map(d=>ent(d,me.id).am);
   const filled=ams.filter(Boolean).length;const inj=DB.injuries.filter(j=>j.pid===me.id);
   return `<h2 style="margin-top:4px">自分の記録<small>直近14日</small></h2>
-<div class="kpis" style="grid-template-columns:repeat(3,1fr)"><div class="kpi"><p>入力した日</p><b class="num">${filled}<small>/14</small></b></div><div class="kpi"><p>平均の睡眠</p><b class="num">${filled?(ams.filter(Boolean).reduce((s,x)=>s+x.sleep,0)/filled).toFixed(1):'－'}<small>h</small></b></div><div class="kpi"><p>平均の疲労</p><b class="num">${filled?(ams.filter(Boolean).reduce((s,x)=>s+x.fat,0)/filled).toFixed(1):'－'}</b></div></div>
+<div class="kpis" style="grid-template-columns:repeat(4,1fr)"><div class="kpi"><p>入力した日</p><b class="num">${filled}<small>/14</small></b></div><div class="kpi"><p>平均の睡眠</p><b class="num">${filled?(ams.filter(Boolean).reduce((s,x)=>s+x.sleep,0)/filled).toFixed(1):'－'}<small>h</small></b></div><div class="kpi"><p>平均の疲労</p><b class="num">${filled?(ams.filter(Boolean).reduce((s,x)=>s+x.fat,0)/filled).toFixed(1):'－'}</b></div></div>
 <h2>疲労と筋肉の張り</h2><div class="card chart">${line([{v:ams.map(x=>x?x.fat:null),c:'var(--red)'},{v:ams.map(x=>x?x.sore:null),c:'var(--warn)'}],{labels:lab,band:[4,5]})}<div class="legend"><span><i style="background:var(--red)"></i>疲労</span><span><i style="background:var(--warn)"></i>張り</span></div></div>
 <h2>睡眠時間</h2><div class="card chart">${bars(ams.map(x=>x?x.sleep:null),{labels:lab,hi:v=>v<5.5,mark:7})}<p class="note" style="margin:4px 0 0">緑の線は7時間の目安です。</p></div>
 ${selfRec(me.id)}
@@ -380,23 +392,32 @@ function selfRec(pid,staff){const L=(DB.self||[]).filter(x=>x.pid===pid&&x.date>
   return `<h2>自主トレ・ケア<small>直近7日 ${m7}分・14日 ${L.reduce((a,x)=>a+x.min,0)}分</small></h2><div class="card"><ul class="list">${L.map(x=>`<li><div class="m">${mdw(x.date)}　${x.kinds.map(esc).join('・')}<small>${x.min}分・きつさ${x.rpe}${x.note?'・'+esc(x.note):''}</small></div>${x.shared?'<span class="tag t-blue">共有中</span>':''}${staff?'':`<button class="btn ghost sm" data-sshare="${x.id}">${x.shared?'共有をやめる':'共有する'}</button><button class="btn ghost sm" data-sdel="${x.id}">削除</button>`}</li>`).join('')||'<li class="empty">記録はありません</li>'}</ul></div>`;}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-sdel]');if(!b)return;if(!await ask('この自主トレの記録を削除しますか？'))return;DB.self=DB.self.filter(x=>x.id!==b.dataset.sdel);save();render();toast('削除しました');});
 const viewer=()=>UI.role==='player'?UI.me:'staff';
+function burst(){const id=window.__burst;window.__burst=null;if(!id)return;const b=document.querySelector(`[data-fire="${id}"]`);if(!b)return;
+  for(let i=0;i<7;i++){const f=document.createElement('span');f.className='fpart';f.innerHTML=(window.TMU_V&&window.TMU_V.flame)||'🔥';f.style.setProperty('--dx',(Math.random()*60-30)+'px');f.style.setProperty('--d',(0.55+Math.random()*0.35)+'s');f.style.left=(30+Math.random()*40)+'%';b.appendChild(f);setTimeout(()=>f.remove(),1000);}
+  b.classList.add('pop');setTimeout(()=>b.classList.remove('pop'),400);}
 const likerName=id=>id==='staff'?'スタッフ':(byId(id)||{}).name||'？';
 function likerText(x){const v=viewer();const ids=[...x.likes].sort((a,b)=>(a===v?-1:b===v?1:0));const nm=ids.map(id=>id===v&&UI.role==='player'?'あなた':likerName(id).split(/[\s　]+/)[0]);
   return `${svg('feed')}<span>${nm.slice(0,3).map(esc).join('、')}${nm.length>3?` ほか${nm.length-3}人`:''}がナイスしました</span>`;}
-function postHtml(x){const p=byId(x.pid);if(!p)return'';const v=viewer();const liked=x.likes.includes(v);const sur=String(p.name).split(/[\s　]+/)[0];
+function postHtml(x){const p=byId(x.pid);if(!p)return'';const v=viewer();const liked=x.likes.includes(v);const fired=(x.fire||[]).includes(v);const sur=String(p.name).split(/[\s　]+/)[0];
   return `<div class="post"><div class="av">${esc(sur.slice(0,2))}</div><div class="pb"><div class="pt"><b>${esc(p.name)}</b><small>${p.grade?p.grade+'年・':''}${mdw(x.date)}</small></div>
 <div class="tags">${x.kinds.map(k=>`<span class="tag k-${SELFK.indexOf(k)}">${esc(k)}</span>`).join('')}<span class="pmin num">${x.min}<small>分</small></span></div>${x.note?`<p class="pn">${esc(x.note)}</p>`:''}
-${x.likes.length?`<button class="likers" data-likers="${x.id}">${likerText(x)}</button>`:''}<div class="pa"><button class="like${liked?' on':''}" data-like="${x.id}" aria-pressed="${liked}">${svg('feed')}ナイス${x.likes.length?` <span class="num">${x.likes.length}</span>`:''}</button></div></div></div>`;}
+${x.likes.length?`<button class="likers" data-likers="${x.id}">${likerText(x)}</button>`:''}${(x.fire||[]).length?`<button class="likers firers${(x.fire||[]).includes('staff')?' gold':''}" data-firers="${x.id}">${fireText(x)}</button>`:''}<div class="pa"><button class="like${liked?' on':''}" data-like="${x.id}" aria-pressed="${liked}">${svg('feed')}ナイス${x.likes.length?` <span class="num">${x.likes.length}</span>`:''}</button><button class="fire${fired?' on':''}${fired&&v==='staff'?' gold':''}" data-fire="${x.id}" aria-pressed="${fired}">${(window.TMU_V&&window.TMU_V.flame)||'🔥'}passion${(x.fire||[]).length?` <span class="num">${x.fire.length}</span>`:''}</button></div></div></div>`;}
+function fireText(x){const v=viewer();const ids=[...(x.fire||[])].sort((a,b)=>(a==='staff'?-2:a===v?-1:0)-(b==='staff'?-2:b===v?-1:0));
+  const nm=ids.map(id=>id==='staff'?'<b>監督・スタッフ</b>':esc(id===v&&UI.role==='player'?'あなた':likerName(id).split(/[\s　]+/)[0]));
+  return `${(window.TMU_V&&window.TMU_V.flame)||'🔥'}<span>${nm.slice(0,3).join('・')}${nm.length>3?` ほか${nm.length-3}人`:''}がpassion</span>`;}
 function feed(){const L=DB.self.filter(x=>x.shared).sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0));const wk=days(7)[0];
   const thisWk=L.filter(x=>x.date>=wk);const g={};L.slice(0,60).forEach(x=>(g[x.date]=g[x.date]||[]).push(x));
-  return `<h2 style="margin-top:4px">チームの取り組み</h2><p class="note" style="margin:0 0 10px">自主トレやケアを共有して、お互いの取り組みを認め合う場所です。ランキングはありません。休養やケアも大事な取り組みです。</p>
-<div class="kpis" style="grid-template-columns:repeat(3,1fr)"><div class="kpi"><p>今週の共有</p><b class="num">${thisWk.length}<small>件</small></b></div><div class="kpi"><p>共有した人</p><b class="num">${new Set(thisWk.map(x=>x.pid)).size}<small>人</small></b></div><div class="kpi"><p>ナイス</p><b class="num">${thisWk.reduce((a,x)=>a+x.likes.length,0)}</b></div></div>
+  return `<h2 style="margin-top:4px">チームの取り組み</h2><p class="note" style="margin:0 0 10px">自主トレやケアを共有して、お互いの取り組みを認め合う場所です。<b>ナイス</b>は取り組みを認めるとき、<b style="color:#E8590C">passion</b>は熱さが伝わったとき・プレーモデルを体現しているときに。ランキングはありません。休養やケアも大事な取り組みです。</p>
+<div class="kpis" style="grid-template-columns:repeat(4,1fr)"><div class="kpi"><p>今週の共有</p><b class="num">${thisWk.length}<small>件</small></b></div><div class="kpi"><p>共有した人</p><b class="num">${new Set(thisWk.map(x=>x.pid)).size}<small>人</small></b></div><div class="kpi"><p>ナイス</p><b class="num">${thisWk.reduce((a,x)=>a+x.likes.length,0)}</b></div><div class="kpi kfire"><p>passion</p><b class="num">${thisWk.reduce((a,x)=>a+(x.fire||[]).length,0)}</b></div></div>
 ${UI.role==='player'?'<div class="acts" style="margin-top:14px"><button class="btn block" data-form="self">＋ 自主トレ・ケアを記録して共有</button></div>':''}
 ${Object.keys(g).map(d=>`<div class="gh">${d===T?'今日':mdw(d)}</div>${g[d].map(postHtml).join('')}`).join('')||'<div class="empty">まだ共有はありません</div>'}`;}
-document.addEventListener('click',e=>{const l=e.target.closest('[data-like]');if(l){const x=DB.self.find(z=>z.id===l.dataset.like);const v=viewer();const i=x.likes.indexOf(v);if(i>=0)x.likes.splice(i,1);else x.likes.push(v);save();const y=window.scrollY;render();window.scrollTo(0,y);return;}
+document.addEventListener('click',e=>{const fb=e.target.closest('[data-fire]');if(fb){const x=DB.self.find(z=>z.id===fb.dataset.fire);if(!x)return;x.fire=x.fire||[];const v=viewer();const i=x.fire.indexOf(v);if(i>=0)x.fire.splice(i,1);else{x.fire.push(v);window.__burst=x.id;}save();const y=window.scrollY;render();window.scrollTo(0,y);burst();return;}
+  const fr=e.target.closest('[data-firers]');if(fr){const x=DB.self.find(z=>z.id===fr.dataset.firers);const v=viewer();const ids=[...(x.fire||[])].sort((a,b)=>(a==='staff'?-2:a===v?-1:0)-(b==='staff'?-2:b===v?-1:0));
+    const m=modal(`<div class="shead">passionした人（${ids.length}人）<button class="btn ghost sm" data-x>閉じる</button></div><ul class="list">${ids.map(id=>{const p=byId(id);return `<li><div class="av" style="flex-basis:34px;height:34px;font-size:12px${id==='staff'?';background:#B7791F':''}">${id==='staff'?'ST':esc(String(p?p.name:'?').split(/[\s　]+/)[0].slice(0,2))}</div><div class="m">${esc(likerName(id))}${id===v&&UI.role==='player'?'（あなた）':''}<small>${id==='staff'?'監督・学生スタッフ':p&&p.grade?p.grade+'年':''}</small></div></li>`;}).join('')}</ul>`);m.querySelector('[data-x]').onclick=()=>m.remove();return;}
+  const l=e.target.closest('[data-like]');if(l){const x=DB.self.find(z=>z.id===l.dataset.like);const v=viewer();const i=x.likes.indexOf(v);if(i>=0)x.likes.splice(i,1);else x.likes.push(v);save();const y=window.scrollY;render();window.scrollTo(0,y);return;}
   const lk=e.target.closest('[data-likers]');if(lk){const x=DB.self.find(z=>z.id===lk.dataset.likers);const v=viewer();const ids=[...x.likes].sort((a,b)=>(a===v?-1:b===v?1:0));
     const m=modal(`<div class="shead">ナイスした人（${ids.length}人）<button class="btn ghost sm" data-x>閉じる</button></div><ul class="list">${ids.map(id=>{const p=byId(id);return `<li><div class="av" style="flex-basis:34px;height:34px;font-size:12px">${id==='staff'?'ST':esc(String(p?p.name:'?').split(/[\s　]+/)[0].slice(0,2))}</div><div class="m">${esc(likerName(id))}${id===v&&UI.role==='player'?'（あなた）':''}<small>${id==='staff'?'監督・学生スタッフ':p&&p.grade?p.grade+'年':''}</small></div></li>`;}).join('')}</ul>`);m.querySelector('[data-x]').onclick=()=>m.remove();return;}
-  const sh=e.target.closest('[data-sshare]');if(sh){const x=DB.self.find(z=>z.id===sh.dataset.sshare);x.shared=!x.shared;if(!x.shared){x.likes=[];}save();render();toast(x.shared?'チームに共有しました':'共有をやめました');}});
+  const sh=e.target.closest('[data-sshare]');if(sh){const x=DB.self.find(z=>z.id===sh.dataset.sshare);x.shared=!x.shared;if(!x.shared){x.likes=[];x.fire=[];}save();render();toast(x.shared?'チームに共有しました':'共有をやめました');}});
 // ---------- forms ----------
 let F={};
 function scale(key,n0,n1,lo,hi,cls){const v=F[key];return `<div class="scale ${cls||''}" style="grid-template-columns:repeat(${n1-n0+1},1fr)">${[...Array(n1-n0+1)].map((_,i)=>`<button type="button" data-sc="${key}" data-v="${n0+i}" class="${v===n0+i?'on':''}">${n0+i}</button>`).join('')}</div><div class="ends"><span>${lo}</span><span>${hi}</span></div>`;}

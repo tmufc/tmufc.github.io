@@ -164,6 +164,7 @@ async function route(user){
   if(NEEDPID.includes(r)&&!ME.pid){showGate(`<p>選手として承認されていますが、名簿の名前と結びついていません。監督に確認してください。</p><button class="tb ghost" id="tg_out">ログアウト</button>`);gate.querySelector('#tg_out').onclick=()=>signOut(auth);return;}
   started=true;showGate('<p>データを読み込んでいます…</p>');
   try{
+    loadVision();
     if(PAGE==='pos'){await stateInit();hideGate();window.__APP_MAIN();addAcct();}
     else if(PAGE==='sch'){const roster=await getRoster();const ctx=await schInit(roster);hideGate();window.__SCH_MAIN(ctx);addAcct();}
     else if(PAGE==='tr'){const roster=await getRoster();const ctx=await trInit(roster);hideGate();window.__TR_MAIN(ctx);addAcct();}
@@ -205,6 +206,85 @@ function pubTr(t){const o={date:t.date||'',start:t.start||'',place:t.place||'',t
   if(t.parts){o.parts={};Object.keys(t.parts).forEach(k=>{o.parts[k]={theme:(t.parts[k]||{}).theme||'',menus:pubMenus((t.parts[k]||{}).menus)};});}return o;}
 async function publishTr(t){try{const o=pubTr(t);const key='tmu-pub-'+t.id;const j=JSON.stringify({...o,upd:0});if(localStorage.getItem(key)===j)return;await setDoc(doc(db,'trainingsPub',t.id),o);localStorage.setItem(key,j);}catch(e){console.error(e);}}
 const fixMin=m=>{const v=+m.min||0;if(m.play&&m.rest&&v===Math.round((m.play*(m.sets||1)+m.rest*Math.max(0,(m.sets||1)-1))*10)/10)return Math.round((m.play+m.rest)*(m.sets||1)*10)/10;return v;};
+// ---------- チームの約束（目標・カウントダウン・言葉・プレーモデル）と passion ----------
+const VIS_DEF={season:'2027',goal:'1部昇格',words:['当たり前のことを当たり前にやる','「与えられる側」から「与える側へ」'],
+  philosophy:'想いを大切に、感動を和かち合おう',code:'RE.Challenge',
+  re:[['Respect','周囲に感謝し、応援されるチームであり続ける'],['Endeavor','目標に向かって、諦めずに努力し続ける'],['Challenge','志向し、思考し、至高を目指す']],
+  pmName:'passion football',pm:'素早く切り替え、連動してボールを奪い、アグレッシブにゴールへ迫り続ける',open:'2027-04-03',openLabel:'リーグ戦開幕'};
+let VIS=(()=>{try{return {...VIS_DEF,...JSON.parse(localStorage.getItem('tmu-vision')||'{}')};}catch(e){return {...VIS_DEF};}})();
+let visLoaded=null;
+function loadVision(){if(!visLoaded)visLoaded=(async()=>{try{const s=await getDoc(doc(db,'team','vision'));if(s.exists()){VIS={...VIS_DEF,...s.data()};delete VIS.at;try{localStorage.setItem('tmu-vision',JSON.stringify(VIS));}catch(e){}}}catch(e){console.error(e);}return VIS;})();return visLoaded;}
+const vEsc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const qt=w=>{w=String(w||'').trim();return /^「/.test(w)?w:`「${w}」`;};
+// 「〜」ごとに改行しやすくする
+const qtHtml=w=>qt(w).split(/(?<=」)(?=[^」])/).map(x=>`<span class="vnw">${vEsc(x)}</span>`).join('');
+function visItems(v){v=v||VIS;const L=[];(v.words||[]).forEach(w=>w&&L.push({tag:`${v.season||''}シーズン`,text:w}));
+  if(v.philosophy)L.push({tag:'理念',text:v.philosophy});(v.re||[]).forEach(r=>r&&r[1]&&L.push({tag:`${v.code||'行動規範'}　${r[0]}`,text:r[1],plain:true}));
+  if(v.pm)L.push({tag:`プレーモデル　${v.pmName||''}`,text:v.pm});return L;}
+function visWord(dateStr){const L=visItems();if(!L.length)return null;const d=dateStr?new Date(dateStr+'T00:00:00'):new Date();const n=Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()))/864e5);return L[((n%L.length)+L.length)%L.length];}
+const daysTo=(a,b)=>Math.round((Date.UTC(+b.slice(0,4),+b.slice(5,7)-1,+b.slice(8,10))-Date.UTC(+a.slice(0,4),+a.slice(5,7)-1,+a.slice(8,10)))/864e5);
+const FLAME='<svg class="flm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 3.5-1.5 5-1.5 7.5 0 1.3.9 2.2 2 2.2 1.4 0 2.2-1.2 2-3 2.6 1.8 4 4.5 4 7.3 0 3.9-2.9 6-6.5 6S5.5 19.7 5.5 16c0-4.2 3.3-6.2 4.3-9.3.6-1.7.7-3.3 2.2-4.7z" fill="currentColor"/><path class="core" d="M12 22c-1.9 0-3.2-1.2-3.2-3 0-1.9 1.6-2.9 2.3-4.6.9 1 3.9 2.4 3.9 4.6 0 1.8-1.3 3-3 3z" fill="#FFD45C"/></svg>';
+(function visCSS(){const s=document.createElement('style');s.textContent=`
+.vcard{display:block;width:100%;text-align:left;border:0;font:inherit;background:linear-gradient(135deg,#13294B,#1F4A8A);color:#fff;border-radius:16px;padding:16px 18px 14px;margin:6px 0 14px;box-shadow:0 4px 14px rgba(19,41,75,.18);cursor:pointer}
+.vcard .r1{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}.vcard .lb{font-size:12px;opacity:.75}
+.vcard .goal{font-size:22px;font-weight:800;margin-top:2px;letter-spacing:.03em}.vcard .cd{text-align:right;white-space:nowrap}
+.vcard .cd b{font-size:40px;line-height:1;font-weight:800;color:#FFD45C;font-variant-numeric:tabular-nums}.vcard .cd span{font-size:14px;margin-left:2px}.vcard .cd .vs{display:block;font-size:12px;opacity:.85;margin-top:2px}
+.vcard hr{border:0;border-top:1px solid rgba(255,255,255,.22);margin:12px 0 10px}.vcard .vtg{font-size:11px;opacity:.7;margin-bottom:3px}
+.vcard .w{font-size:15px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:8px;line-height:1.55}.vcard .w .ar{font-size:20px;opacity:.7}
+.vnw{display:inline-block}
+.vcard .pf{display:flex;justify-content:space-between;gap:8px;margin-top:10px;padding-top:9px;border-top:1px solid rgba(255,255,255,.14);font-size:12.5px}
+.vcard .pf span{display:inline-flex;align-items:center;gap:4px}.vcard .pf b{color:#FFB15C;font-size:15px}.vcard .pf .flm{width:15px;height:15px;color:#FF7A1A}
+.vstrip{background:linear-gradient(135deg,#13294B,#1F4A8A);color:#fff;border-radius:12px;padding:10px 14px;margin:0 0 12px}.vstrip .t{font-size:11px;opacity:.8;letter-spacing:.03em}.vstrip .t b{color:#FFD45C;font-weight:800;margin-left:6px;font-size:12px}.vstrip .s{font-size:13.5px;font-weight:700;line-height:1.55;margin-top:3px}
+.vsheet .sec{margin-top:16px}.vsheet .k{font-size:12px;color:var(--sub,#5B6B7E);font-weight:700;letter-spacing:.04em}.vsheet .big{font-size:20px;font-weight:800;margin-top:2px}.vsheet .big.m{font-size:17px;line-height:1.5}
+.vsheet .ln{font-size:15px;margin-top:4px;line-height:1.65}.vsheet .re{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin-top:8px;font-size:14px;line-height:1.5}.vsheet .re b{color:var(--blue,#1F5FBF)}
+.vsheet .ed{margin-top:18px}.vsheet label{display:block;font-size:12px;color:var(--sub,#5B6B7E);font-weight:700;margin:12px 0 4px}
+.vsheet input,.vsheet textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line,#D5DDE7);border-radius:8px;background:var(--bg,#EEF2F7);color:inherit}.vsheet textarea{min-height:70px;line-height:1.5}
+.vsheet .hint{font-size:12px;color:var(--sub,#5B6B7E);margin-top:3px}
+.flm{width:18px;height:18px;flex:none;display:inline-block;vertical-align:-3px}
+`;document.head.appendChild(s);})();
+function visStrip(){const v=VIS;if(!v.pm)return '';return `<div class="vstrip"><div class="t">プレーモデル<b>${vEsc(v.pmName||'')}</b></div><div class="s">${qtHtml(v.pm)}</div></div>`;}
+// カウントダウン：開幕前は開幕まで、開幕後は次の試合まで
+async function visCountdown(T){const v=await loadVision();
+  if(v.open&&T<=v.open){const n=daysTo(T,v.open);return {label:`${v.openLabel||'開幕'}まで`,n,date:v.open};}
+  try{const s=await getDocs(query(collection(db,'events'),where('date','>=',T),orderBy('date'),limit(40)));
+    const g=s.docs.map(d=>d.data()).filter(e=>/vs|ｖｓ/i.test(e.title||'')).sort((a,b)=>(a.date+(a.start||'')).localeCompare(b.date+(b.start||'')))[0];
+    if(g){const opp=(String(g.title).split(/vs|ｖｓ/i)[1]||'').trim();return {label:'次の試合まで',n:daysTo(T,g.date),date:g.date,opp};}}catch(e){console.error(e);}
+  return null;}
+function visCardHtml(cd,pf){const v=VIS;const w=visWord();
+  const cdh=cd?`<div class="cd"><div class="lb">${vEsc(cd.label)}</div>${cd.n>0?`<b>${cd.n}</b><span>日</span>`:'<b style="font-size:30px">今日</b>'}${cd.opp?`<span class="vs">vs ${vEsc(cd.opp)}</span>`:''}</div>`:'';
+  const pfh=pf?`<div class="pf"><span>今週のチームのpassion　${FLAME}<b>${pf.team}</b></span>${pf.mine!=null?`<span>あなたの取り組みに　${FLAME}<b>${pf.mine}</b></span>`:''}</div>`:'';
+  return `<button type="button" class="vcard" data-vision><div class="r1"><div><div class="lb">${vEsc(v.season)}シーズン目標</div><div class="goal">${vEsc(v.goal)}</div></div>${cdh}</div>
+${w?`<hr><div class="vtg">${vEsc(w.tag)}</div><div class="w"><span>${w.plain?vEsc(w.text):qtHtml(w.text)}</span><span class="ar">›</span></div>`:''}${pfh}</button>`;}
+function openVision(){const v=VIS;const admin=ME&&ME.role==='admin';
+  const m=document.createElement('div');m.className='tmod';
+  const view=()=>`<div class="sh vsheet"><div class="hd">チームの約束<button class="x" data-x>閉じる</button></div>
+<div class="sec" style="margin-top:4px"><div class="k">${vEsc(v.season)}シーズン目標</div><div class="big">${vEsc(v.goal)}</div><div class="ln">${(v.words||[]).map(w=>qtHtml(w)).join('<br>')}</div></div>
+${v.philosophy?`<div class="sec"><div class="k">理念</div><div class="big m">${qtHtml(v.philosophy)}</div></div>`:''}
+${(v.re||[]).length?`<div class="sec"><div class="k">行動規範「${vEsc(v.code)}」</div><div class="re">${v.re.map(r=>`<b>${vEsc(r[0])}</b><span>${vEsc(r[1])}</span>`).join('')}</div></div>`:''}
+${v.pm?`<div class="sec"><div class="k">プレーモデル　${vEsc(v.pmName)}</div><div class="big m">${qtHtml(v.pm)}</div></div>`:''}
+${v.open?`<div class="sec"><div class="k">${vEsc(v.openLabel)}</div><div class="ln">${(()=>{const[y,mo,d]=v.open.split('-').map(Number);const T=dstr(new Date());const n=daysTo(T,v.open);return `${y}年${mo}月${d}日（${'日月火水木金土'[new Date(y,mo-1,d).getDay()]}）${n>0?`まで あと${n}日`:n===0?'　今日':''}`;})()}</div></div>`:''}
+${admin?'<div class="btnrow" style="margin-top:18px"><button data-ved>内容を直す（管理者）</button></div>':''}</div>`;
+  const edit=()=>`<div class="sh vsheet"><div class="hd">チームの約束を直す<button class="x" data-x>やめる</button></div>
+<label>シーズン</label><input data-f="season" value="${vEsc(v.season)}">
+<label>シーズン目標</label><input data-f="goal" value="${vEsc(v.goal)}">
+<label>今季の言葉（1行に1つ）</label><textarea data-f="words">${vEsc((v.words||[]).join('\n'))}</textarea><div class="hint">カギカッコは自動で付きます。「〜」から「〜」のように自分で付けた場合はそのまま出ます。</div>
+<label>理念</label><input data-f="philosophy" value="${vEsc(v.philosophy)}">
+<label>行動規範の名前</label><input data-f="code" value="${vEsc(v.code)}">
+<label>行動規範（1行に「項目｜説明」）</label><textarea data-f="re">${vEsc((v.re||[]).map(r=>r.join('｜')).join('\n'))}</textarea>
+<label>プレーモデルの名前</label><input data-f="pmName" value="${vEsc(v.pmName)}">
+<label>プレーモデル</label><textarea data-f="pm">${vEsc(v.pm)}</textarea>
+<label>カウントダウンの名前</label><input data-f="openLabel" value="${vEsc(v.openLabel)}">
+<label>カウントダウンの日付</label><input type="date" data-f="open" value="${vEsc(v.open)}"><div class="hint">この日を過ぎると「次の試合まで」に自動で切り替わります（予定の「vs」が入った試合）。</div>
+<div class="btnrow" style="margin-top:16px"><button class="sv" data-vsv>保存</button></div></div>`;
+  const show=h=>{m.innerHTML=h;const x=m.querySelector('[data-x]');if(x)x.onclick=()=>m.remove();
+    const e=m.querySelector('[data-ved]');if(e)e.onclick=()=>show(edit());
+    const s=m.querySelector('[data-vsv]');if(s)s.onclick=async()=>{const f=k=>m.querySelector(`[data-f="${k}"]`).value.trim();
+      const nv={season:f('season'),goal:f('goal'),words:f('words').split('\n').map(x=>x.trim()).filter(Boolean),philosophy:f('philosophy'),code:f('code'),
+        re:f('re').split('\n').map(x=>x.split(/[｜|]/).map(y=>y.trim())).filter(r=>r[0]).map(r=>[r[0],r.slice(1).join('｜')]),pmName:f('pmName'),pm:f('pm'),openLabel:f('openLabel'),open:f('open')};
+      s.disabled=true;try{await setDoc(doc(db,'team','vision'),{...nv,at:serverTimestamp()});VIS={...VIS_DEF,...nv};try{localStorage.setItem('tmu-vision',JSON.stringify(VIS));}catch(e){}toast('保存しました');m.remove();if(window.TMU_onVision)window.TMU_onVision();}
+      catch(e){console.error(e);s.disabled=false;toast('保存できませんでした（'+(e.code||'')+'）');}};};
+  m.onclick=ev=>{if(ev.target===m)m.remove();};show(view());document.body.appendChild(m);}
+window.TMU_V={get vis(){return VIS;},load:loadVision,word:visWord,qt,qtHtml,strip:visStrip,countdown:visCountdown,card:visCardHtml,open:openVision,flame:FLAME,daysTo};
 function showTrainingMenu(t){if(!t)return;const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const W='日月火水木金土';const[y,mo,d]=String(t.date).split('-').map(Number);const dt=new Date(y,mo-1,d);
   const list=(ms)=>ms.length?ms.map((m,i)=>`${i&&m.gap>0?`<div class="tm-gap">↓ 間 ${m.gap}分</div>`:''}<div class="tm-m">${m.from?`<div class="tm-slot">${e(m.from.replace(/^0/,''))}〜${e((m.to||'').replace(/^0/,''))}</div>`:''}<div class="tm-h"><b>${i+1}. ${e(m.name||'（名前なし）')}</b><span>${fixMin(m)}分</span></div>
@@ -215,7 +295,7 @@ ${m.aim?`<div class="tm-a">狙い：${e(m.aim)}</div>`:''}${m.desc?`<div class="
   if(t.mode==='ab'&&t.parts)body=['A','B'].filter(k=>t.parts[k]).map(k=>{const ms=t.parts[k].menus||[];return `<div class="tm-part"><div class="tm-ph">${k}チーム${t.parts[k].theme?`：${e(t.parts[k].theme)}`:''}<small>${ms.length}本・${sum(ms)}分</small></div>${list(ms)}</div>`;}).join('');
   else{const ms=t.menus||[];body=`<div class="tm-sum">${ms.length}本・${sum(ms)}分</div>${list(ms)}`;}
   const m=document.createElement('div');m.className='tmod';m.innerHTML=`<div class="sh"><div class="hd">練習メニュー<button class="x" data-x>閉じる</button></div>
-<div class="tm-top">${mo}/${d}（${W[dt.getDay()]}）${t.start?` ${e(t.start)}〜`:''}${t.place?`・${e(t.place)}`:''}</div>${t.theme?`<div class="tm-th">${e(t.theme)}</div>`:''}${body}</div>`;
+${visStrip()}<div class="tm-top">${mo}/${d}（${W[dt.getDay()]}）${t.start?` ${e(t.start)}〜`:''}${t.place?`・${e(t.place)}`:''}</div>${t.theme?`<div class="tm-th">${e(t.theme)}</div>`:''}${body}</div>`;
   m.onclick=ev=>{if(ev.target===m)m.remove();};m.querySelector('[data-x]').onclick=()=>m.remove();document.body.appendChild(m);}
 window.TMU_showMenu=showTrainingMenu;
 
@@ -616,6 +696,13 @@ async function hmInit(roster){
       safe(async()=>docs(await getDocs(query(collection(db,'trainings'),where('date','==',T)))),[])]);
     out.newReports=rp;const done=new Set(ens.filter(e=>((e.d||{})[T]||{}).am).map(e=>e.pid));out.amMissing=roster.filter(p=>!done.has(p.id));out.trainings=tr;}
   if(ME.role==='admin')out.pending=await safe(async()=>(await getDocs(query(collection(db,'users'),where('role','==','pending')))).docs.length,0);
+  // 目標カード：カウントダウンと今週のpassion
+  const wk=dstr(new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()-6));
+  const [cd,sf]=await Promise.all([safe(()=>visCountdown(T),null),
+    safe(async()=>docs(await getDocs(isStaffR?query(collection(db,'self'),where('date','>=',wk)):query(collection(db,'self'),where('shared','==',true)))),[])]);
+  const wkS=sf.filter(x=>x.shared&&x.date>=wk);
+  out.countdown=cd;out.passion={team:wkS.reduce((a,x)=>a+(x.fire||[]).length,0),mine:out.isPlayer?wkS.filter(x=>x.pid===pid).reduce((a,x)=>a+(x.fire||[]).filter(f=>f!==pid).length,0):null};
+  out.vision=window.TMU_V;
   return out;
 }
 
@@ -674,6 +761,8 @@ async function rvInit(roster){
     edit:async(gid,id,x)=>{await updateDoc(doc(db,'reviews',gid,'posts',id),{...x,edited:Date.now()});},
     del:async(gid,id)=>{await deleteDoc(doc(db,'reviews',gid,'posts',id));bump(gid,-1);},
     reply:async(gid,id,text)=>{await updateDoc(doc(db,'reviews',gid,'posts',id),{replies:arrayUnion({id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),uid:ME.uid,name:myName,staff:!me,text,at:Date.now()})});bump(gid,0);},
+    fire:async(gid,p)=>{const mine=(p.fire||[]).find(f=>f.u===ME.uid);const ref=doc(db,'reviews',gid,'posts',p.id);
+      if(mine)await updateDoc(ref,{fire:arrayRemove(mine)});else await updateDoc(ref,{fire:arrayUnion({u:ME.uid,n:String(myName).split(/[\s　（(]/)[0],s:!me})});},
     unreply:async(gid,id,r)=>{await updateDoc(doc(db,'reviews',gid,'posts',id),{replies:arrayRemove(r)});},
     setMeta:async(gid,x)=>{await setDoc(doc(db,'reviews',gid),x,{merge:true});},
     delMeta:async gid=>{await deleteDoc(doc(db,'reviews',gid));delete M[gid];}};

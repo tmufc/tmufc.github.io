@@ -124,6 +124,16 @@ textarea.in{min-height:76px;resize:vertical}
 .post .f{display:flex;gap:12px;justify-content:flex-end;font-size:13px}
 .post .f button{border:0;background:none;color:var(--blue);padding:2px 0;font-size:13px}
 .post .f button.rd{color:var(--red)}
+.post .f{align-items:center}
+.post .f .fire{position:relative;display:inline-flex;align-items:center;gap:4px;border:1.5px solid #E8590C;color:#E8590C;background:var(--surface);border-radius:999px;padding:3px 11px;font-size:12.5px;font-weight:700}
+.post .f .fire .num{font-weight:800}.post .f .fire .flm{width:15px;height:15px}
+.post .f .fire.on{background:linear-gradient(135deg,#FF8A00,#E8290C);color:#fff;border-color:transparent;box-shadow:0 2px 8px rgba(232,41,12,.3)}
+.post .f .fire.on.gold{background:linear-gradient(135deg,#F6C445,#C98A12)}
+.fire.pop{animation:fpop .4s ease}@keyframes fpop{0%{transform:scale(1)}40%{transform:scale(1.15)}100%{transform:scale(1)}}
+.fpart{position:absolute;bottom:60%;width:15px;height:15px;color:#FF6A00;pointer-events:none;animation:fup var(--d,.7s) ease-out forwards}.fpart .flm{width:15px;height:15px}
+@keyframes fup{0%{transform:translate(0,0) scale(.6);opacity:1}100%{transform:translate(var(--dx,0),-44px) scale(1.15);opacity:0}}
+.frl{display:flex;align-items:center;gap:4px;font-size:12px;color:#C2410C;margin:6px 0 2px}.frl .flm{width:14px;height:14px;color:#E8590C}.frl.gold .flm{color:#D4A017}.frl b{color:#B7791F}
+
 .rp{border-left:3px solid var(--line);margin:6px 0 2px 2px;padding:2px 0 2px 10px;font-size:13px}
 .rp b{font-size:12px}.rp .x{border:0;background:none;color:var(--sub);font-size:12px;margin-left:6px;padding:0}
 .rp p{margin:0;white-space:pre-line;overflow-wrap:anywhere}
@@ -197,6 +207,7 @@ function openGame(id){
 function onPosts(list,more){if(list===null){toast('読み込めませんでした');return;}posts=list;hasMore=more;const m=CTX.metas[gid];if(m)markSeen(gid,Math.max(Date.now(),m.last||0));if(!$('#sheet'))threadView(false);}
 function chips(key,arr){return `<div class="flt">${arr.map(([v,l])=>`<button data-f="${key}" data-v="${v}" class="${F[key]===v?'on':''}">${l}</button>`).join('')}</div>`;}
 function vtHtml(p,m){if(!p.vt)return '';const url=okUrl(p.vlink)?p.vlink:(okUrl(m.veo)?m.veo:'');return url?`<a class="vt" href="${esc(url)}" target="_blank" rel="noopener">▶ Veo ${esc(p.vt)}</a>`:`<span class="vt">Veo ${esc(p.vt)}</span>`;}
+const FL=(window.TMU_V&&window.TMU_V.flame)||'🔥';
 function postHtml(p,m){
   const mine=p.uid===CTX.me.uid;
   const ph=p.ph==='sp'?`<span class="pill">${esc(p.spk||'セット')}${p.side?'（'+esc(p.side)+'）':''}</span>`:`<span class="pill">${esc(PHS[p.ph]||'')}</span>`;
@@ -204,7 +215,8 @@ function postHtml(p,m){
 <div class="who">${esc(p.name)}${p.grade?`（${p.grade}年）`:''}${p.edited?'・編集済み':''}</div>
 <p class="tx">${esc(p.text)}</p>
 ${(p.replies||[]).slice().sort((a,b)=>a.at-b.at).map(r=>`<div class="rp"><b>${esc(r.name)}</b>${r.uid===CTX.me.uid||CTX.canMod?`<button class="x" data-unr="${esc(p.id)}" data-r="${esc(r.id)}">削除</button>`:''}<p>${esc(r.text)}</p></div>`).join('')}
-<div class="f">${mine?`<button data-ed="${esc(p.id)}">直す</button>`:''}${mine||CTX.canMod?`<button class="rd" data-del="${esc(p.id)}">消す</button>`:''}<button data-rep="${esc(p.id)}">返信する${(p.replies||[]).length?`（${p.replies.length}）`:''}</button></div></div>`;}
+${(p.fire||[]).length?`<div class="frl${p.fire.some(f=>f.s)?' gold':''}">${FL}<span>${p.fire.slice().sort((a,b)=>(b.s?1:0)-(a.s?1:0)).slice(0,3).map(f=>f.u===CTX.me.uid?'あなた':(f.s?`<b>${esc(f.n)}</b>`:esc(f.n))).join('・')}${p.fire.length>3?` ほか${p.fire.length-3}人`:''}がpassion</span></div>`:''}
+<div class="f"><button class="fire${(p.fire||[]).some(f=>f.u===CTX.me.uid)?' on':''}${(p.fire||[]).some(f=>f.u===CTX.me.uid&&f.s)?' gold':''}" data-fire="${esc(p.id)}">${FL}passion${(p.fire||[]).length?` <span class="num">${p.fire.length}</span>`:''}</button><span style="flex:1"></span>${mine?`<button data-ed="${esc(p.id)}">直す</button>`:''}${mine||CTX.canMod?`<button class="rd" data-del="${esc(p.id)}">消す</button>`:''}<button data-rep="${esc(p.id)}">返信する${(p.replies||[]).length?`（${p.replies.length}）`:''}</button></div></div>`;}
 function threadView(top){
   const m=CTX.metas[gid];if(!m)return;
   const L=posts.filter(p=>(!F.team||p.team===F.team||p.team==='AB')&&(!F.kind||p.kind===F.kind)&&(!F.ph||p.ph===F.ph)&&(!F.zone||String(p.zone)===F.zone));
@@ -228,6 +240,9 @@ ${hasMore?'<button class="btn ghost sm more" id="more">前の投稿をもっと�
   document.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>editPost(posts.find(p=>p.id===b.dataset.ed)));
   document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(!await ask('この投稿を消しますか？（返信も一緒に消えます）'))return;try{await CTX.del(gid,b.dataset.del);toast('消しました');}catch(e){toast('消せませんでした');}});
   document.querySelectorAll('[data-rep]').forEach(b=>b.onclick=()=>replyTo(posts.find(p=>p.id===b.dataset.rep)));
+  document.querySelectorAll('[data-fire]').forEach(b=>b.onclick=async()=>{const p=posts.find(x=>x.id===b.dataset.fire);if(!p)return;const on=!(p.fire||[]).some(f=>f.u===CTX.me.uid);
+    if(on){b.classList.add('on','pop');for(let i=0;i<7;i++){const f=document.createElement('span');f.className='fpart';f.innerHTML=FL;f.style.setProperty('--dx',(Math.random()*60-30)+'px');f.style.setProperty('--d',(0.55+Math.random()*0.35)+'s');f.style.left=(30+Math.random()*40)+'%';b.appendChild(f);setTimeout(()=>f.remove(),1000);}}
+    try{await CTX.fire(gid,p);}catch(e){console.error(e);toast('送れませんでした');}});
   document.querySelectorAll('[data-unr]').forEach(b=>b.onclick=async()=>{const p=posts.find(x=>x.id===b.dataset.unr);const r=p&&(p.replies||[]).find(x=>x.id===b.dataset.r);if(!r||!await ask('この返信を削除しますか？'))return;try{await CTX.unreply(gid,p.id,r);}catch(e){toast('削除できませんでした');}});
   if(top)window.scrollTo(0,0);
 }
@@ -237,6 +252,7 @@ function opts(key,arr,cur){return `<div class="opts" data-o="${key}">${arr.map((
 function editPost(p){
   const x=p?{...p}:{team:CTX.myTeam||'',kind:'',ph:'',spk:'',side:'',zone:'',vt:'',vlink:'',text:''};
   const d=sheet(`<div class="shead">${p?'振り返りを直す':'振り返りを書く'}<button class="btn ghost sm" data-x>閉じる</button></div>
+${window.TMU_V?window.TMU_V.strip():''}
 <label class="fl">チーム</label>${opts('team',[['A','A'],['B','B'],['AB','両方']],x.team)}
 <label class="fl">種類</label>${opts('kind',[['good','良かった'],['bad','改善したい'],['q','質問']],x.kind)}
 <label class="fl">局面</label>${opts('ph',[['hold','保持'],['def','非保持'],['pt','ポジトラ'],['nt','ネガトラ'],['sp','セットプレー']],x.ph)}
