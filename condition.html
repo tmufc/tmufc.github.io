@@ -391,19 +391,26 @@ function selfRec(pid,staff){const L=(DB.self||[]).filter(x=>x.pid===pid&&x.date>
   window.__selfdel=pid;
   return `<h2>自主トレ・ケア<small>直近7日 ${m7}分・14日 ${L.reduce((a,x)=>a+x.min,0)}分</small></h2><div class="card"><ul class="list">${L.map(x=>`<li><div class="m">${mdw(x.date)}　${x.kinds.map(esc).join('・')}<small>${x.min}分・きつさ${x.rpe}${x.note?'・'+esc(x.note):''}</small></div>${x.shared?'<span class="tag t-blue">共有中</span>':''}${staff?'':`<button class="btn ghost sm" data-sshare="${x.id}">${x.shared?'共有をやめる':'共有する'}</button><button class="btn ghost sm" data-sdel="${x.id}">削除</button>`}</li>`).join('')||'<li class="empty">記録はありません</li>'}</ul></div>`;}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-sdel]');if(!b)return;if(!await ask('この自主トレの記録を削除しますか？'))return;DB.self=DB.self.filter(x=>x.id!==b.dataset.sdel);save();render();toast('削除しました');});
-const viewer=()=>UI.role==='player'?UI.me:'staff';
+const ROLE_L={admin:'監督',staff:'スタッフ',medical:'トレーナー'};
+// 押した人のID：選手・幹部は名簿のID、監督・スタッフは「st:uid|名前|役割」（誰が押したかわかるように）
+const viewer=()=>{if(UI.role==='player')return UI.me;if(CTX.pid)return CTX.pid;const m=CTX.me||{};return `st:${m.uid||'x'}|${String(m.name||'スタッフ').replace(/\|/g,'')}|${ROLE_L[m.role]||'スタッフ'}`;};
+const isSt=id=>id==='staff'||String(id).startsWith('st:');
+const stInfo=id=>{if(id==='staff')return {name:'監督・スタッフ',label:'監督・学生スタッフ'};const a=String(id).slice(3).split('|');return {name:a[1]||'スタッフ',label:a[2]||'スタッフ'};};
+const stOrd=(v)=>(a,b)=>((isSt(a)?-2:a===v?-1:0)-(isSt(b)?-2:b===v?-1:0));
+function whoLi(id,v){const p=byId(id);const st=isSt(id);const nm=st?stInfo(id).name:(p?p.name:'?');
+  return `<li><div class="av" style="flex-basis:34px;height:34px;font-size:12px${st?';background:#B7791F':''}">${esc(String(nm).split(/[\s　]+/)[0].slice(0,2))}</div><div class="m">${esc(st?nm:likerName(id))}${id===v?'（あなた）':''}<small>${st?(stInfo(id).label!==nm?esc(stInfo(id).label):''):p&&p.grade?p.grade+'年':''}</small></div></li>`;}
 function burst(){const id=window.__burst;window.__burst=null;if(!id)return;const b=document.querySelector(`[data-fire="${id}"]`);if(!b)return;
   for(let i=0;i<7;i++){const f=document.createElement('span');f.className='fpart';f.innerHTML=(window.TMU_V&&window.TMU_V.flame)||'🔥';f.style.setProperty('--dx',(Math.random()*60-30)+'px');f.style.setProperty('--d',(0.55+Math.random()*0.35)+'s');f.style.left=(30+Math.random()*40)+'%';b.appendChild(f);setTimeout(()=>f.remove(),1000);}
   b.classList.add('pop');setTimeout(()=>b.classList.remove('pop'),400);}
-const likerName=id=>id==='staff'?'スタッフ':(byId(id)||{}).name||'？';
-function likerText(x){const v=viewer();const ids=[...x.likes].sort((a,b)=>(a===v?-1:b===v?1:0));const nm=ids.map(id=>id===v&&UI.role==='player'?'あなた':likerName(id).split(/[\s　]+/)[0]);
+const likerName=id=>isSt(id)?stInfo(id).name:(byId(id)||{}).name||'？';
+function likerText(x){const v=viewer();const ids=[...x.likes].sort(stOrd(v));const nm=ids.map(id=>id===v?'あなた':likerName(id).split(/[\s　]+/)[0]);
   return `${svg('feed')}<span>${nm.slice(0,3).map(esc).join('、')}${nm.length>3?` ほか${nm.length-3}人`:''}がナイスしました</span>`;}
 function postHtml(x){const p=byId(x.pid);if(!p)return'';const v=viewer();const liked=x.likes.includes(v);const fired=(x.fire||[]).includes(v);const sur=String(p.name).split(/[\s　]+/)[0];
   return `<div class="post"><div class="av">${esc(sur.slice(0,2))}</div><div class="pb"><div class="pt"><b>${esc(p.name)}</b><small>${p.grade?p.grade+'年・':''}${mdw(x.date)}</small></div>
 <div class="tags">${x.kinds.map(k=>`<span class="tag k-${SELFK.indexOf(k)}">${esc(k)}</span>`).join('')}<span class="pmin num">${x.min}<small>分</small></span></div>${x.note?`<p class="pn">${esc(x.note)}</p>`:''}
-${x.likes.length?`<button class="likers" data-likers="${x.id}">${likerText(x)}</button>`:''}${(x.fire||[]).length?`<button class="likers firers${(x.fire||[]).includes('staff')?' gold':''}" data-firers="${x.id}">${fireText(x)}</button>`:''}<div class="pa"><button class="like${liked?' on':''}" data-like="${x.id}" aria-pressed="${liked}">${svg('feed')}ナイス${x.likes.length?` <span class="num">${x.likes.length}</span>`:''}</button><button class="fire${fired?' on':''}${fired&&v==='staff'?' gold':''}" data-fire="${x.id}" aria-pressed="${fired}">${(window.TMU_V&&window.TMU_V.flame)||'🔥'}passion${(x.fire||[]).length?` <span class="num">${x.fire.length}</span>`:''}</button></div></div></div>`;}
-function fireText(x){const v=viewer();const ids=[...(x.fire||[])].sort((a,b)=>(a==='staff'?-2:a===v?-1:0)-(b==='staff'?-2:b===v?-1:0));
-  const nm=ids.map(id=>id==='staff'?'<b>監督・スタッフ</b>':esc(id===v&&UI.role==='player'?'あなた':likerName(id).split(/[\s　]+/)[0]));
+${x.likes.length?`<button class="likers" data-likers="${x.id}">${likerText(x)}</button>`:''}${(x.fire||[]).length?`<button class="likers firers${(x.fire||[]).some(isSt)?' gold':''}" data-firers="${x.id}">${fireText(x)}</button>`:''}<div class="pa"><button class="like${liked?' on':''}" data-like="${x.id}" aria-pressed="${liked}">${svg('feed')}ナイス${x.likes.length?` <span class="num">${x.likes.length}</span>`:''}</button><button class="fire${fired?' on':''}${fired&&isSt(v)?' gold':''}" data-fire="${x.id}" aria-pressed="${fired}">${(window.TMU_V&&window.TMU_V.flame)||'🔥'}passion${(x.fire||[]).length?` <span class="num">${x.fire.length}</span>`:''}</button></div></div></div>`;}
+function fireText(x){const v=viewer();const ids=[...(x.fire||[])].sort(stOrd(v));
+  const nm=ids.map(id=>id===v?(isSt(id)?'<b>あなた</b>':'あなた'):isSt(id)?`<b>${esc(stInfo(id).name.split(/[\s　]+/)[0])}</b>`:esc(likerName(id).split(/[\s　]+/)[0]));
   return `${(window.TMU_V&&window.TMU_V.flame)||'🔥'}<span>${nm.slice(0,3).join('・')}${nm.length>3?` ほか${nm.length-3}人`:''}がpassion</span>`;}
 function feed(){const L=DB.self.filter(x=>x.shared).sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0));const wk=days(7)[0];
   const thisWk=L.filter(x=>x.date>=wk);const g={};L.slice(0,60).forEach(x=>(g[x.date]=g[x.date]||[]).push(x));
@@ -412,11 +419,11 @@ function feed(){const L=DB.self.filter(x=>x.shared).sort((a,b)=>b.date.localeCom
 ${UI.role==='player'?'<div class="acts" style="margin-top:14px"><button class="btn block" data-form="self">＋ 自主トレ・ケアを記録して共有</button></div>':''}
 ${Object.keys(g).map(d=>`<div class="gh">${d===T?'今日':mdw(d)}</div>${g[d].map(postHtml).join('')}`).join('')||'<div class="empty">まだ共有はありません</div>'}`;}
 document.addEventListener('click',e=>{const fb=e.target.closest('[data-fire]');if(fb){const x=DB.self.find(z=>z.id===fb.dataset.fire);if(!x)return;x.fire=x.fire||[];const v=viewer();const i=x.fire.indexOf(v);if(i>=0)x.fire.splice(i,1);else{x.fire.push(v);window.__burst=x.id;}save();const y=window.scrollY;render();window.scrollTo(0,y);burst();return;}
-  const fr=e.target.closest('[data-firers]');if(fr){const x=DB.self.find(z=>z.id===fr.dataset.firers);const v=viewer();const ids=[...(x.fire||[])].sort((a,b)=>(a==='staff'?-2:a===v?-1:0)-(b==='staff'?-2:b===v?-1:0));
-    const m=modal(`<div class="shead">passionした人（${ids.length}人）<button class="btn ghost sm" data-x>閉じる</button></div><ul class="list">${ids.map(id=>{const p=byId(id);return `<li><div class="av" style="flex-basis:34px;height:34px;font-size:12px${id==='staff'?';background:#B7791F':''}">${id==='staff'?'ST':esc(String(p?p.name:'?').split(/[\s　]+/)[0].slice(0,2))}</div><div class="m">${esc(likerName(id))}${id===v&&UI.role==='player'?'（あなた）':''}<small>${id==='staff'?'監督・学生スタッフ':p&&p.grade?p.grade+'年':''}</small></div></li>`;}).join('')}</ul>`);m.querySelector('[data-x]').onclick=()=>m.remove();return;}
+  const fr=e.target.closest('[data-firers]');if(fr){const x=DB.self.find(z=>z.id===fr.dataset.firers);const v=viewer();const ids=[...(x.fire||[])].sort(stOrd(v));
+    const m=modal(`<div class="shead">passionした人（${ids.length}人）<button class="btn ghost sm" data-x>閉じる</button></div><ul class="list">${ids.map(id=>whoLi(id,v)).join('')}</ul>`);m.querySelector('[data-x]').onclick=()=>m.remove();return;}
   const l=e.target.closest('[data-like]');if(l){const x=DB.self.find(z=>z.id===l.dataset.like);const v=viewer();const i=x.likes.indexOf(v);if(i>=0)x.likes.splice(i,1);else x.likes.push(v);save();const y=window.scrollY;render();window.scrollTo(0,y);return;}
-  const lk=e.target.closest('[data-likers]');if(lk){const x=DB.self.find(z=>z.id===lk.dataset.likers);const v=viewer();const ids=[...x.likes].sort((a,b)=>(a===v?-1:b===v?1:0));
-    const m=modal(`<div class="shead">ナイスした人（${ids.length}人）<button class="btn ghost sm" data-x>閉じる</button></div><ul class="list">${ids.map(id=>{const p=byId(id);return `<li><div class="av" style="flex-basis:34px;height:34px;font-size:12px">${id==='staff'?'ST':esc(String(p?p.name:'?').split(/[\s　]+/)[0].slice(0,2))}</div><div class="m">${esc(likerName(id))}${id===v&&UI.role==='player'?'（あなた）':''}<small>${id==='staff'?'監督・学生スタッフ':p&&p.grade?p.grade+'年':''}</small></div></li>`;}).join('')}</ul>`);m.querySelector('[data-x]').onclick=()=>m.remove();return;}
+  const lk=e.target.closest('[data-likers]');if(lk){const x=DB.self.find(z=>z.id===lk.dataset.likers);const v=viewer();const ids=[...x.likes].sort(stOrd(v));
+    const m=modal(`<div class="shead">ナイスした人（${ids.length}人）<button class="btn ghost sm" data-x>閉じる</button></div><ul class="list">${ids.map(id=>whoLi(id,v)).join('')}</ul>`);m.querySelector('[data-x]').onclick=()=>m.remove();return;}
   const sh=e.target.closest('[data-sshare]');if(sh){const x=DB.self.find(z=>z.id===sh.dataset.sshare);x.shared=!x.shared;if(!x.shared){x.likes=[];x.fire=[];}save();render();toast(x.shared?'チームに共有しました':'共有をやめました');}});
 // ---------- forms ----------
 let F={};
