@@ -104,6 +104,11 @@ h2 small{font-size:12px;font-weight:400;color:var(--sub)}
 .in{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;font-size:16px}
 textarea.in{min-height:72px;resize:vertical}
 .amdone{background:#E6F4EC;border:1px solid var(--ok);border-radius:14px;padding:14px 16px;margin:10px 0 4px}.amdone .h{color:var(--ok);font-weight:800;font-size:15px;display:flex;justify-content:space-between;align-items:baseline}.amdone .h small{font-weight:400;color:var(--sub);font-size:12px}.amdone .wt{font-size:11px;color:var(--sub);margin-top:8px}.amdone .ww{font-size:15px;font-weight:700;line-height:1.55;margin-top:2px}.amdone .c{font-size:13px;color:var(--sub);margin-top:6px}.amdone .c b{color:var(--ink);font-size:16px}
+.wrow{display:flex;align-items:center;gap:8px}.wrow .wt{width:120px}.wrow .u{color:var(--sub)}.wprev{margin-left:auto;font-size:12px;color:var(--sub)}
+.in.wt{font-size:20px;font-weight:700;text-align:right}.w2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.w2 .in{width:100%}.w2 .l{font-size:12px;color:var(--sub);margin-bottom:4px}
+.wres{margin-top:10px;border-radius:10px;padding:10px 12px;font-size:14px;font-weight:700;line-height:1.5}.wres small{display:block;font-weight:400;color:var(--sub);font-size:12px}
+.wres.g{background:#E6F4EC;border:1px solid var(--ok)}.wres.y{background:#FFF7E0;border:1px solid #E0A800;color:#8A5A00}.wres.r{background:#FDECEC;border:1px solid var(--red);color:var(--red)}
+.wcol{font-size:14px;line-height:1.2;white-space:nowrap}.wcol small{font-size:11px;color:var(--sub);font-weight:600}.wcol small.wy{color:#B7791F}.wcol small.wr{color:var(--red)}
 .submit{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,var(--bg) 30%);padding:16px 0 4px}
 /* staff */
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
@@ -285,6 +290,20 @@ function load(pid,d){return pmLoad(pid,d)+selfLoad(pid,d);}
 const PARTS=['頭・首','肩','腕・手','背中・腰','股関節・鼠径部','太もも前','太もも裏','ひざ','ふくらはぎ・すね','足首','足（足裏・指）','その他'];
 const RPED=['まったく楽','とても楽','楽','ふつう','ややきつい','きつい','きつい','とてもきつい','とてもきつい','非常にきつい','限界'];
 // ---------- alerts ----------
+// ---------- 体重 ----------
+const parseW=v=>{const n=parseFloat(String(v??'').replace(/[^\d.]/g,''));return n>=30&&n<=150?Math.round(n*10)/10:null;};
+const isSummer=d=>{const m=+String(d).slice(5,7);return m>=6&&m<=9;};
+function prevWt(pid,date){for(let i=1;i<=60;i++){const d=ds(addD(pd(date),-i));const a=ent(d,pid).am;if(a&&a.wt)return a.wt;}return null;}
+const wLoss=(a,b)=>a&&b?{kg:Math.round((a-b)*10)/10,pct:Math.round((a-b)/a*1000)/10}:null;
+function wTrend(pid){const D=days(35);const v=d=>{const a=ent(d,pid).am;return a&&a.wt?a.wt:null;};const avg=L=>{const x=L.map(v).filter(Boolean);return x.length?{n:x.length,a:x.reduce((s,y)=>s+y,0)/x.length}:null;};
+  const now=avg(D.slice(28)),base=avg(D.slice(0,28));if(!now||!base||now.n<3||base.n<5)return null;return {now:now.a,base:base.a,pct:Math.round((now.a-base.a)/base.a*1000)/10};}
+function wResHtml(a,b){const l=wLoss(a,b);if(!l)return '';if(l.kg<=0)return `<div class="wres g">体重は減っていません（${l.kg<0?'+'+Math.abs(l.kg)+'kg':'±0kg'}）。この調子で水分をとろう</div>`;
+  const ml=Math.ceil(l.kg*1.2*10)/10,mh=Math.ceil(l.kg*1.5*10)/10;const c=l.pct>=2?'r':l.pct>=1?'y':'g';
+  return `<div class="wres ${c}">−${l.kg}kg（${l.pct}%減）　今日中に${ml.toFixed(1)}〜${mh.toFixed(1)}L飲もう<small>${l.pct>=2?'2%以上減っています。動きが落ちやすく、熱中症にも注意。':''}減った分の1.2〜1.5倍が目安です。</small></div>`;}
+function wCell(pid,a,pmY,pmT){const lw=[pmT,pmY].map(x=>x&&wLoss(x.wpre,x.wpost)).find(Boolean);
+  if(isSummer(T)&&lw)return `${(pmT&&pmT.wpost)||(pmY&&pmY.wpost)||''}<br><small class="${lw.pct>=2?'wr':lw.pct>=1?'wy':''}">${lw.pct>0?'−':'+'}${Math.abs(lw.pct).toFixed(1)}%</small>`;
+  const w=a&&a.wt?a.wt:null;const tr=wTrend(pid);if(!w&&!tr)return '<span style="font-size:16px">－</span>';
+  return `${w||'－'}${tr?`<br><small class="${Math.abs(tr.pct)>=2?(tr.pct<0?'wr':'wy'):''}">${tr.pct>0?'+':tr.pct<0?'−':'±'}${Math.abs(tr.pct).toFixed(1)}%</small>`:''}`;}
 function alertsFor(pid){
   const out=[];const a=ent(T,pid).am,y=ent(ds(addD(TODAY,-1)),pid).am;
   DB.reports.filter(r=>r.pid===pid&&r.status==='new').forEach(r=>out.push({lv:'red',t:`痛みの報告（${r.side}${r.part}・程度${r.level}）`,who:'トレーナー'}));
@@ -297,15 +316,18 @@ function alertsFor(pid){
   const L=d=>d.reduce((s,x)=>s+load(pid,x),0);const W=days(29).slice(0,28);const ac=L(W.slice(21)),ch=L(W.slice(0,21))/3;
   if(ch>0&&ac>ch*1.5)out.push({lv:'warn',t:`直近1週間の練習負荷がふだんの${(ac/ch).toFixed(1)}倍`,who:'学生コーチ'});
   {const m3=days(3).reduce((s,d)=>s+selfOn(pid,d).reduce((t,x)=>t+x.min,0),0);if(a&&a.fat>=4&&m3>=90)out.push({lv:'warn',t:`疲労${a.fat}なのに自主トレが続いている（3日で${m3}分）`,who:'トレーナー'});}
+  {const pmT=ent(T,pid).pm,pmY=ent(ds(addD(TODAY,-1)),pid).pm;const lw=[pmT,pmY].map(x=>x&&wLoss(x.wpre,x.wpost)).find(Boolean);
+   if(lw&&lw.pct>=2)out.push({lv:'warn',t:`練習の前後で体重が${lw.pct}%減（水分補給）`,who:'トレーナー'});
+   else if(!isSummer(T)){const tr=wTrend(pid);if(tr&&Math.abs(tr.pct)>=2)out.push({lv:'warn',t:`体重の7日平均が${tr.pct>0?'+':''}${tr.pct.toFixed(1)}%（${tr.base.toFixed(1)}→${tr.now.toFixed(1)}kg）`,who:'トレーナー'});}}
   const ret=DB.injuries.find(j=>j.pid===pid&&j.active&&j.stage>=2);if(ret&&a&&(a.fat>=3||a.sore>=3))out.push({lv:'warn',t:`復帰途中（${ret.part}）で疲労・張り${Math.max(a.fat,a.sore)}`,who:'トレーナー'});
   return out;
 }
 function allAlerts(){return ROSTER.flatMap(p=>alertsFor(p.id).map(a=>({...a,pid:p.id}))).sort((x,y)=>(x.lv==='red'?0:1)-(y.lv==='red'?0:1));}
 // ---------- charts ----------
-function line(series,{h=120,min=1,max=5,labels=[],band=null}={}){const w=330,pl=22,pr=18,n=series[0].v.length;const x=i=>pl+(w-pl-pr)*i/(n-1),y=v=>h-18-(h-28)*(v-min)/(max-min);
+function line(series,{h=120,min=1,max=5,labels=[],band=null,join=false}={}){const w=330,pl=22,pr=18,n=series[0].v.length;const x=i=>pl+(w-pl-pr)*i/(n-1),y=v=>h-18-(h-28)*(v-min)/(max-min);
   let s=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="推移のグラフ">`;for(let v=min;v<=max;v++)s+=`<line x1="${pl}" x2="${w-pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="4" y="${y(v)+4}" font-size="10" fill="var(--sub)">${v}</text>`;
   if(band)s+=`<rect x="${pl}" width="${w-pl-pr}" y="${y(band[1])}" height="${y(band[0])-y(band[1])}" fill="var(--red)" opacity=".08"/>`;
-  series.forEach(se=>{let seg=[];const segs=[];se.v.forEach((v,i)=>{if(v==null){if(seg.length)segs.push(seg);seg=[];}else seg.push(`${x(i)},${y(v)}`);});if(seg.length)segs.push(seg);
+  series.forEach(se=>{let seg=[];const segs=[];se.v.forEach((v,i)=>{if(v==null){if(!join){if(seg.length)segs.push(seg);seg=[];}}else seg.push(`${x(i)},${y(v)}`);});if(seg.length)segs.push(seg);
     segs.forEach(sg=>{s+=`<polyline fill="none" stroke="${se.c}" stroke-width="2.4" stroke-linejoin="round" points="${sg.join(' ')}"/>`;});se.v.forEach((v,i)=>{if(v!=null)s+=`<circle cx="${x(i)}" cy="${y(v)}" r="${i===n-1?4:2.4}" fill="${se.c}"/>`;});});
   labels.forEach((l,i)=>{if(l)s+=`<text x="${x(i)}" y="${h-3}" font-size="10" fill="var(--sub)" text-anchor="middle">${l}</text>`;});return s+'</svg>';}
 function bars(v,{h=100,labels=[],hi=null,mark=null}={}){const w=330,p=6,n=v.length,mx=Math.max(1,...v.filter(x=>x!=null),mark||0),bw=(w-p*2)/n;let s=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="棒グラフ">`;
@@ -383,6 +405,9 @@ function pRecord(me){const D=days(14),lab=D.map((d,i)=>i%2===1?md(d):'');const a
   return `<h2 style="margin-top:4px">自分の記録<small>直近14日</small></h2>
 <div class="kpis" style="grid-template-columns:repeat(4,1fr)"><div class="kpi"><p>入力した日</p><b class="num">${filled}<small>/14</small></b></div><div class="kpi"><p>平均の睡眠</p><b class="num">${filled?(ams.filter(Boolean).reduce((s,x)=>s+x.sleep,0)/filled).toFixed(1):'－'}<small>h</small></b></div><div class="kpi"><p>平均の疲労</p><b class="num">${filled?(ams.filter(Boolean).reduce((s,x)=>s+x.fat,0)/filled).toFixed(1):'－'}</b></div></div>
 <h2>疲労と筋肉の張り</h2><div class="card chart">${line([{v:ams.map(x=>x?x.fat:null),c:'var(--red)'},{v:ams.map(x=>x?x.sore:null),c:'var(--warn)'}],{labels:lab,band:[4,5]})}<div class="legend"><span><i style="background:var(--red)"></i>疲労</span><span><i style="background:var(--warn)"></i>張り</span></div></div>
+${(()=>{const w=ams.map(x=>x&&x.wt?x.wt:null);const f=w.filter(Boolean);if(!f.length)return '';const lo=Math.floor(Math.min(...f)-0.5),hi=Math.ceil(Math.max(...f)+0.5);
+  const first=f[0],last=f[f.length-1];const dif=Math.round((last-first)*10)/10;
+  return `<h2>体重</h2><div class="card chart">${line([{v:w,c:'var(--blue)'}],{labels:lab,min:lo,max:Math.max(hi,lo+2),join:true})}<p class="note" style="margin:4px 0 0">最新 ${last}kg${f.length>1?`　2週間で ${dif>0?'+':dif<0?'−':'±'}${Math.abs(dif)}kg`:''}</p></div>`;})()}
 <h2>睡眠時間</h2><div class="card chart">${bars(ams.map(x=>x?x.sleep:null),{labels:lab,hi:v=>v<5.5,mark:7})}<p class="note" style="margin:4px 0 0">緑の線は7時間の目安です。</p></div>
 ${selfRec(me.id)}
 ${inj.length?`<h2>ケガ</h2><div class="card"><ul class="list">${inj.map(j=>`<li><div class="m">${esc(j.part)}・${esc(j.what)}<small>${md(j.date)}〜　完全合流の予定 ${mdx(plan(j)[3])}</small></div><span class="tag ${j.stage<2?'t-red':'t-blue'}">${STG[j.stage]}</span></li>`).join('')}</ul></div>`:''}`;}
@@ -418,6 +443,7 @@ function feed(){const L=DB.self.filter(x=>x.shared).sort((a,b)=>b.date.localeCom
 <div class="kpis" style="grid-template-columns:repeat(4,1fr)"><div class="kpi"><p>今週の共有</p><b class="num">${thisWk.length}<small>件</small></b></div><div class="kpi"><p>共有した人</p><b class="num">${new Set(thisWk.map(x=>x.pid)).size}<small>人</small></b></div><div class="kpi"><p>ナイス</p><b class="num">${thisWk.reduce((a,x)=>a+x.likes.length,0)}</b></div><div class="kpi kfire"><p>passion</p><b class="num">${thisWk.reduce((a,x)=>a+(x.fire||[]).length,0)}</b></div></div>
 ${UI.role==='player'?'<div class="acts" style="margin-top:14px"><button class="btn block" data-form="self">＋ 自主トレ・ケアを記録して共有</button></div>':''}
 ${Object.keys(g).map(d=>`<div class="gh">${d===T?'今日':mdw(d)}</div>${g[d].map(postHtml).join('')}`).join('')||'<div class="empty">まだ共有はありません</div>'}`;}
+document.addEventListener('input',e=>{if(e.target.id==='f_wpre'||e.target.id==='f_wpost'){F[e.target.id==='f_wpre'?'wpre':'wpost']=e.target.value;const r=document.getElementById('wres');if(r)r.innerHTML=wResHtml(parseW(F.wpre),parseW(F.wpost));}else if(e.target.id==='f_wt')F.wt=e.target.value;});
 document.addEventListener('click',e=>{const fb=e.target.closest('[data-fire]');if(fb){const x=DB.self.find(z=>z.id===fb.dataset.fire);if(!x)return;x.fire=x.fire||[];const v=viewer();const i=x.fire.indexOf(v);if(i>=0)x.fire.splice(i,1);else{x.fire.push(v);window.__burst=x.id;}save();const y=window.scrollY;render();window.scrollTo(0,y);burst();return;}
   const fr=e.target.closest('[data-firers]');if(fr){const x=DB.self.find(z=>z.id===fr.dataset.firers);const v=viewer();const ids=[...(x.fire||[])].sort(stOrd(v));
     const m=modal(`<div class="shead">passionした人（${ids.length}人）<button class="btn ghost sm" data-x>閉じる</button></div><ul class="list">${ids.map(id=>whoLi(id,v)).join('')}</ul>`);m.querySelector('[data-x]').onclick=()=>m.remove();return;}
@@ -446,11 +472,13 @@ function formView(){const me=byId(UI.me),k=F._k;let body='',title='';
 <div class="q"><div class="ql">疲労感</div>${scale('fat',1,5,'疲れていない','とても疲れている')}</div>
 <div class="q"><div class="ql">筋肉の張り</div>${scale('sore',1,5,'張りなし','強い張り')}</div>
 <div class="q"><div class="ql">気分</div>${scale('mood',1,5,'とても悪い','とても良い')}</div>
-<div class="q"><div class="ql">痛みや違和感はありますか</div>${choice('pain_s',['ない','ある'])}${F.pain_s==='ある'?'<p class="note">送信すると、続けて痛みの報告の画面に進みます。</p>':''}</div>`;
+<div class="q"><div class="ql">痛みや違和感はありますか</div>${choice('pain_s',['ない','ある'])}${F.pain_s==='ある'?'<p class="note">送信すると、続けて痛みの報告の画面に進みます。</p>':''}</div>
+<div class="q"><div class="ql">体重<small>任意</small></div><div class="wrow"><input class="in wt" id="f_wt" inputmode="decimal" value="${F.wt??''}" placeholder="例 70.5"><span class="u">kg</span>${(()=>{const pw=prevWt(me.id,F.date||T);return pw?`<span class="wprev">前回 ${pw}kg</span>`:'';})()}</div></div>`;
     if(F.pain_s===undefined&&F.pain!=null)F.pain_s=F.pain?'ある':'ない';}
   if(k==='pm'){title='練習後のきつさ';body=`<div class="q"><div class="ql">日付<small>過去${PASTD}日までさかのぼって入力できます</small></div><input type="date" class="in" id="f_edate" value="${F.date}" min="${minD()}" max="${T}">${F.date!==T?`<p class="note" style="margin:6px 0 0">${mdw(F.date)}の分を入力しています。</p>`:''}</div><div class="q"><div class="ql">今日の練習は、全体としてどのくらいきつかったですか<small>0〜10</small></div>${scale('rpe',0,10,'まったく楽','限界','rpe')}<div class="rpedesc">${F.rpe!=null?RPED[F.rpe]:''}</div></div>
 <div class="q"><div class="ql">練習時間<small>分</small></div>${choice('min_s',['60','90','100','110','120','150'])}</div>
-<div class="q"><div class="ql">振り返り・反省<small>任意</small></div><textarea class="in" id="f_note" placeholder="例：前からのプレスで2人目の寄せが遅れた。次は声をかけて早めに動く">${esc(F.note||'')}</textarea></div>`;if(F.min_s===undefined)F.min_s=String(F.min||120);}
+<div class="q"><div class="ql">振り返り・反省<small>任意</small></div><textarea class="in" id="f_note" placeholder="例：前からのプレスで2人目の寄せが遅れた。次は声をかけて早めに動く">${esc(F.note||'')}</textarea></div>
+${isSummer(F.date||T)?`<div class="q"><div class="ql">体重<small>任意</small></div><div class="w2"><div><div class="l">練習前</div><input class="in wt" id="f_wpre" inputmode="decimal" value="${F.wpre??''}" placeholder="kg"></div><div><div class="l">練習後</div><input class="in wt" id="f_wpost" inputmode="decimal" value="${F.wpost??''}" placeholder="kg"></div></div><div id="wres">${wResHtml(parseW(F.wpre),parseW(F.wpost))}</div></div>`:''}`;if(F.min_s===undefined)F.min_s=String(F.min||120);}
   if(k==='pain'){title='痛み・ケガの報告';const mine=DB.reports.filter(r=>r.pid===me.id&&r.date===T);
     body=`${mine.length?`<div class="mine"><div class="ql">今日送った報告</div><ul class="list">${mine.map(r=>`<li><div class="m">${esc(r.side||'')}${esc(r.part||'')}・程度${r.level}<small>${esc(r.at||'')}　${esc(r.join||'')}</small></div>${r.status==='new'?`<button type="button" class="btn ghost sm red" data-rpdel="${r.id}">取り消す</button>`:'<span class="tag t-blue">トレーナー確認済み</span>'}</li>`).join('')}</ul></div><div class="ql" style="margin-top:6px">新しく報告する</div>`:''}<div class="q"><div class="ql">部位</div><div class="parts">${PARTS.map(p=>`<button type="button" data-ch="part" data-v="${p}" class="${F.part===p?'on':''}">${p}</button>`).join('')}</div></div>
 <div class="q"><div class="ql">左右</div>${choice('side',['左','右','両方','なし'])}</div>
@@ -470,7 +498,7 @@ function formView(){const me=byId(UI.me),k=F._k;let body='',title='';
 <div class="q"><div class="ql">チームに共有<small>「チーム」の画面に表示されます</small></div>${choice('share',['共有しない','共有する'])}<p class="note">${F.share==='共有する'?'内容・時間・ひと言がチームに表示されます。きつさは表示されません。':'あなたとスタッフだけが見られます。'}</p></div>`;}
   window.__bind=bindForm;
   return `<div class="fhead"><button class="back" data-back>‹ 戻る</button><h2>${title}</h2></div>${body}${(k==='am'&&ent(F.date||T,me.id).am)||(k==='pm'&&ent(F.date||T,me.id).pm)?`<button class="btn ghost block red" id="f_del" style="margin:4px 0 8px">${F.date===T?'今日':mdw(F.date)}の入力を削除する</button>`:''}${k==='abs'&&F.id?'<button class="btn ghost block red" id="f_del" style="margin:4px 0 8px">この連絡を取り消す</button>':''}<div class="submit"><p class="err" id="f_err"></p><button class="btn block" id="f_ok">${(k==='am'&&ent(F.date||T,me.id).am)||(k==='pm'&&ent(F.date||T,me.id).pm)||(k==='abs'&&F.id)?'修正して送信':'送信する'}</button></div>`;}
-function keepText(){['f_note','f_when'].forEach(id=>{const el=document.getElementById(id);if(el)F[id==='f_note'?'note':'when']=el.value;});const d=document.getElementById('f_date');if(d)F.date=d.value;}
+function keepText(){['f_note','f_when'].forEach(id=>{const el=document.getElementById(id);if(el)F[id==='f_note'?'note':'when']=el.value;});[['f_wt','wt'],['f_wpre','wpre'],['f_wpost','wpost']].forEach(([id,k])=>{const el=document.getElementById(id);if(el)F[k]=el.value;});const d=document.getElementById('f_date');if(d)F.date=d.value;}
 function rerender(){keepText();const y=window.scrollY;stack[stack.length-1]=formView;render();window.scrollTo(0,y);}
 function bindForm(){
   document.querySelectorAll('[data-sc]').forEach(b=>b.onclick=()=>{F[b.dataset.sc]=+b.dataset.v;rerender();});
@@ -495,12 +523,14 @@ function submitForm(){keepText();const me=byId(UI.me),k=F._k;const err=t=>{$('#f
   const now=new Date(),hm=`${pad(now.getHours())}:${pad(now.getMinutes())}`;
   if(k==='am'){const miss=[['sq','睡眠の質'],['fat','疲労感'],['sore','筋肉の張り'],['mood','気分']].filter(([x])=>F[x]==null).map(x=>x[1]);if(!F.pain_s)miss.push('痛みや違和感');
     if(miss.length)return err(`${miss.join('・')}を選んでください。`);
-    const D=F.date||T,past=D!==T;
-    setEnt(D,me.id,'am',{sleep:F.sleep,sq:F.sq,fat:F.fat,sore:F.sore,mood:F.mood,pain:F.pain_s==='ある',at:past?(ent(D,me.id).am||{}).at||'あとで入力':hm});save();
+    const D=F.date||T,past=D!==T;const wt=parseW(F.wt);if(String(F.wt??'').trim()&&wt==null)return err('体重は30〜150の数字で入れてください（例 70.5）。');
+    setEnt(D,me.id,'am',{sleep:F.sleep,sq:F.sq,fat:F.fat,sore:F.sore,mood:F.mood,pain:F.pain_s==='ある',at:past?(ent(D,me.id).am||{}).at||'あとで入力':hm,...(wt!=null?{wt}:{})});save();
     if(past){toast(`${mdw(D)}の朝のチェックを送信しました`);return home();}
     if(F.pain_s==='ある'){toast('朝のチェックを送信しました');stack=[];F={_k:'pain',part:null,side:null,level:null,join:null,when:''};go(formView);return;}
     toast('朝のチェックを送信しました');return home();}
-  if(k==='pm'){if(F.rpe==null)return err('きつさを選んでください。');const D=F.date||T;setEnt(D,me.id,'pm',{rpe:F.rpe,min:+F.min_s||120,note:F.note||''});save();toast(D===T?'送信しました。おつかれさまでした':`${mdw(D)}の練習後のきつさを送信しました`);return home();}
+  if(k==='pm'){if(F.rpe==null)return err('きつさを選んでください。');const D=F.date||T;const wa=parseW(F.wpre),wb=parseW(F.wpost);
+    if((String(F.wpre??'').trim()&&wa==null)||(String(F.wpost??'').trim()&&wb==null))return err('体重は30〜150の数字で入れてください（例 70.5）。');
+    setEnt(D,me.id,'pm',{rpe:F.rpe,min:+F.min_s||120,note:F.note||'',...(wa!=null?{wpre:wa}:{}),...(wb!=null?{wpost:wb}:{})});save();toast(D===T?'送信しました。おつかれさまでした':`${mdw(D)}の練習後のきつさを送信しました`);return home();}
   if(k==='pain'){const miss=[['part','部位'],['side','左右'],['level','痛みの程度'],['join','練習への参加']].filter(([x])=>!F[x]).map(x=>x[1]);if(miss.length)return err(`${miss.join('・')}を選んでください。`);
     DB.reports.push({id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),pid:me.id,date:T,at:hm,part:F.part,side:F.side,level:F.level,join:F.join,when:F.when||'',status:'new'});save();toast('トレーナーに報告しました');return home();}
   if(k==='self'){if(!F.kinds.length)return err('内容を選んでください。');if(F.rpe==null)return err('きつさを選んでください。');if(!F.date)return err('日付を入れてください。');
@@ -529,9 +559,9 @@ function sList(){const f=UI.filter||'all';const al=allAlerts();const ap=new Set(
   ps.sort((a,b)=>(ap.has(b.id)?1:0)-(ap.has(a.id)?1:0)||((ent(T,b.id).am?1:0)-(ent(T,a.id).am?1:0))||(((ent(T,b.id).am||{}).fat||0)+((ent(T,b.id).am||{}).sore||0))-(((ent(T,a.id).am||{}).fat||0)+((ent(T,a.id).am||{}).sore||0)));
   const yd=ds(addD(TODAY,-1));const hasTeam=ROSTER.some(p=>p.team);
   return `<div class="chips">${[['all','全員'],...(hasTeam?[['A','A'],['B','B']]:[]),['warn','要注意'],['none','未入力']].map(([k,l])=>`<button data-filter="${k}" class="${f===k?'on':''}">${l}</button>`).join('')}</div>
-<div class="card tbl"><table><thead><tr><th>選手</th><th>疲労</th><th>張り</th><th>睡眠</th><th>気分</th><th>前日RPE</th><th>自主トレ<br>7日</th></tr></thead><tbody>${ps.map(p=>{const a=ent(T,p.id).am,pm=ent(yd,p.id).pm,inj=activeInj(p.id);
-    return `<tr data-player="${p.id}"><td>${ap.has(p.id)?'<span class="al al-'+(al.some(x=>x.pid===p.id&&x.lv==='red')?'red':'warn')+'" style="display:inline-block;margin-right:6px"></span>':''}${esc(p.name)}${inj?` <span class="tag ${inj.stage<2?'t-red':'t-blue'}">${STG[inj.stage]}</span>`:''}</td>${a?`<td><span class="dot ${lv(a.fat)}">${a.fat}</span></td><td><span class="dot ${lv(a.sore)}">${a.sore}</span></td><td><span class="dot ${slv(a.sleep)}">${a.sleep}</span></td><td><span class="dot ${lv(a.mood,true)}">${a.mood}</span></td>`:'<td colspan="4" style="color:var(--sub);font-size:12px">未入力</td>'}<td class="num" style="font-size:16px">${pm?pm.rpe:'－'}</td><td class="num" style="font-size:16px">${(()=>{const m=(DB.self||[]).filter(x=>x.pid===p.id&&x.date>=days(7)[0]).reduce((a,x)=>a+x.min,0);return m?m+"'":'－';})()}</td></tr>`;}).join('')||'<tr><td colspan="7" class="empty">該当する選手はいません</td></tr>'}</tbody></table></div>
-<p class="note">疲労・張りは1〜5（大きいほど悪い）、気分は1〜5（大きいほど良い）、睡眠は時間です。色は緑＝良い、黄＝注意、赤＝悪い。</p>
+<div class="card tbl"><table><thead><tr><th>選手</th><th>疲労</th><th>張り</th><th>睡眠</th><th>気分</th><th>体重</th><th>前日RPE</th><th>自主トレ<br>7日</th></tr></thead><tbody>${ps.map(p=>{const a=ent(T,p.id).am,pm=ent(yd,p.id).pm,inj=activeInj(p.id);
+    return `<tr data-player="${p.id}"><td>${ap.has(p.id)?'<span class="al al-'+(al.some(x=>x.pid===p.id&&x.lv==='red')?'red':'warn')+'" style="display:inline-block;margin-right:6px"></span>':''}${esc(p.name)}${inj?` <span class="tag ${inj.stage<2?'t-red':'t-blue'}">${STG[inj.stage]}</span>`:''}</td>${a?`<td><span class="dot ${lv(a.fat)}">${a.fat}</span></td><td><span class="dot ${lv(a.sore)}">${a.sore}</span></td><td><span class="dot ${slv(a.sleep)}">${a.sleep}</span></td><td><span class="dot ${lv(a.mood,true)}">${a.mood}</span></td>`:'<td colspan="4" style="color:var(--sub);font-size:12px">未入力</td>'}<td class="num wcol">${wCell(p.id,a,pm,ent(T,p.id).pm)}</td><td class="num" style="font-size:16px">${pm?pm.rpe:'－'}</td><td class="num" style="font-size:16px">${(()=>{const m=(DB.self||[]).filter(x=>x.pid===p.id&&x.date>=days(7)[0]).reduce((a,x)=>a+x.min,0);return m?m+"'":'－';})()}</td></tr>`;}).join('')||'<tr><td colspan="8" class="empty">該当する選手はいません</td></tr>'}</tbody></table></div>
+<p class="note">疲労・張りは1〜5（大きいほど悪い）、気分は1〜5（大きいほど良い）、睡眠は時間です。色は緑＝良い、黄＝注意、赤＝悪い。体重の下の％は、直近7日の平均とその前4週間の平均の差（夏は練習前後の減少率）。</p>
 <div class="acts" style="margin-top:14px"><button class="btn ghost sm" id="csvBtn">⤓ CSVで出力（期間を指定）</button></div>`;}
 // ---------- CSV出力 ----------
 function csvOpen(){const t=TODAY,first=ds(new Date(t.getFullYear(),t.getMonth(),1));const hasTeam=ROSTER.some(p=>p.team);
@@ -555,15 +585,15 @@ function csvOpen(){const t=TODAY,first=ds(new Date(t.getFullYear(),t.getMonth(),
       const n=csvMake(X,a,b,ps,all);m.remove();toast(n?`${n}行を出力しました`:'該当するデータがありません');}
     catch(e){console.error(e);go.disabled=false;go.textContent='出力する';er.textContent='読み込めませんでした。通信状態を確認してもう一度試してください';}};}
 function csvMake(X,a,b,ps,all){
-  const H=['日付','曜日','学年','名前','A/B','ポジション','睡眠時間','睡眠の質(1-5)','疲労(1-5)','筋肉の張り(1-5)','気分(1-5)','痛み','朝の入力時刻','練習きつさ(RPE)','練習時間(分)','練習負荷(RPE×分)','練習メモ','自主トレ(分)','自主トレ負荷','自主トレ内容','欠席・遅刻','理由','連絡メモ','痛みの報告','ケガ','ケガの段階'];
+  const H=['日付','曜日','学年','名前','A/B','ポジション','睡眠時間','睡眠の質(1-5)','疲労(1-5)','筋肉の張り(1-5)','気分(1-5)','痛み','朝の入力時刻','体重(朝)','練習きつさ(RPE)','練習時間(分)','練習負荷(RPE×分)','練習メモ','練習前体重','練習後体重','体重減少率(%)','自主トレ(分)','自主トレ負荷','自主トレ内容','欠席・遅刻','理由','連絡メモ','痛みの報告','ケガ','ケガの段階'];
   const injOn=(pid,d)=>X.injuries.filter(j=>!j.sample&&j.pid===pid&&j.date&&j.date<=d).map(j=>{const ac=j.actual||[j.date];const end=ac[3];if(end?d>=end:!j.active)return null;let st=0;for(let i=0;i<3;i++)if(ac[i]&&ac[i]<=d)st=i;if(!ac[1]&&!ac[2])st=Math.min(j.stage||0,2);return {j,st};}).filter(Boolean);
   const rows=[];for(let x=pd(a);ds(x)<=b;x=addD(x,1)){const d=ds(x);ps.forEach(p=>{const e=(X.entries[d]||{})[p.id]||{},am=e.am,pm=e.pm;
     const sf=X.self.filter(s=>s.pid===p.id&&s.date===d),ab=X.absences.filter(s=>s.pid===p.id&&s.date===d),rp=X.reports.filter(s=>s.pid===p.id&&s.date===d),ij=injOn(p.id,d);
     if(!all&&!am&&!pm&&!sf.length&&!ab.length&&!rp.length&&!ij.length)return;
     const sm=sf.reduce((t,s)=>t+(+s.min||0),0),sl=sf.reduce((t,s)=>t+(+s.min||0)*(+s.rpe||0),0);
     rows.push([d,WD[x.getDay()],p.grade||'',p.name,p.team,p.p1,
-      am?am.sleep:'',am?am.sq:'',am?am.fat:'',am?am.sore:'',am?am.mood:'',am?(am.pain?'あり':'なし'):'',am?am.at||'':'',
-      pm?pm.rpe:'',pm?pm.min:'',pm?(pm.rpe*pm.min):'',pm?pm.note||'':'',
+      am?am.sleep:'',am?am.sq:'',am?am.fat:'',am?am.sore:'',am?am.mood:'',am?(am.pain?'あり':'なし'):'',am?am.at||'':'',am&&am.wt?am.wt:'',
+      pm?pm.rpe:'',pm?pm.min:'',pm?(pm.rpe*pm.min):'',pm?pm.note||'':'',pm&&pm.wpre?pm.wpre:'',pm&&pm.wpost?pm.wpost:'',pm&&pm.wpre&&pm.wpost?Math.round((pm.wpre-pm.wpost)/pm.wpre*1000)/10:'',
       sf.length?sm:'',sf.length?sl:'',sf.map(s=>(s.kinds||[]).join('・')+(s.note?`（${s.note}）`:'')).join(' / '),
       ab.map(s=>s.kind).join(' / '),ab.map(s=>s.reason||'').join(' / '),ab.map(s=>s.note||'').join(' / '),
       rp.map(r=>`${r.side||''}${r.part||''} 程度${r.level}${r.join?'・'+r.join:''}${r.when?'・'+r.when:''}`).join(' / '),
