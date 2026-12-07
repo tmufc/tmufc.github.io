@@ -356,6 +356,9 @@ async function navBadges(){try{
   let seen={};try{seen=JSON.parse(localStorage.getItem('tmu-rv-seen')||'{}');}catch(e){}
   const T=dstr(new Date());const rv=(await getDocs(query(collection(db,'reviews'),orderBy('date','desc'),limit(6)))).docs.map(d=>({...d.data(),id:d.id}));
   const nw=rv.filter(m=>m.date<=T&&m.n&&m.last&&(seen[m.id]||0)<m.last).length;setBadge(FULL.includes(ME.role)?'gm':'rv',nw);
+  try{let seen=0;try{seen=+localStorage.getItem('tmu-nt-seen')||0;}catch(e){}const T0=dstr(new Date());
+    const nts=(await getDocs(query(collection(db,'notices'),orderBy('at','desc'),limit(6)))).docs.map(d=>d.data());
+    setBadge('home',nts.filter(n=>(n.at||0)>seen&&(!n.date||n.date>=T0)).length);}catch(e){}
   let pain=0;if(CONDS.includes(ME.role)){try{pain=(await getDocs(query(collection(db,'reports'),where('status','==','new')))).size;}catch(e){}setBadge('cond',pain);}
   let mine=0;if(NEEDPID.includes(ME.role)&&ME.pid){try{const T0=dstr(new Date());const e=await getDoc(doc(db,'entries',ME.pid+'_'+T0.slice(0,7)));const d=e.exists()?(e.data().d||{}):{};mine=d[T0]&&d[T0].am?0:1;}catch(e){}}
   appBadge(un+pain+mine);

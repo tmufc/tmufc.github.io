@@ -127,6 +127,15 @@ textarea.in{min-height:76px;resize:vertical}
 .al .n{font-size:22px;font-weight:700;min-width:34px;text-align:center;font-variant-numeric:tabular-nums}
 .al .n.r{color:var(--red)}.al .n.w{color:var(--warn)}.al .n.z{color:var(--sub)}
 .al .x{flex:1}.al i{font-style:normal;color:var(--blue);font-size:12px}
+.ntop{background:#FFF8E6;border:2px solid #F0A500;border-radius:16px;padding:14px 16px;margin:0 0 14px;box-shadow:0 4px 14px rgba(240,165,0,.18)}
+.ntop.imp{background:#FFF1F0;border-color:var(--red);box-shadow:0 4px 14px rgba(214,69,69,.18)}
+.nth{display:flex;align-items:center;gap:8px;font-weight:800;font-size:16px}.nth .ic{font-size:20px}
+.nnew{background:var(--red);color:#fff;font-size:11px;border-radius:999px;padding:2px 9px;font-weight:700}
+.ntx{padding:10px 0 2px;border-top:1px solid rgba(0,0,0,.08);margin-top:10px}.ntx:first-of-type{border-top:0;margin-top:4px}
+.ntx .tx{font-size:16px;line-height:1.6;white-space:pre-line;overflow-wrap:anywhere;font-weight:600}.ntx.unread .tx{font-weight:800}
+.ntx .by{font-size:12px;color:var(--sub);margin-top:4px}
+.nimp{display:inline-block;background:var(--red);color:#fff;font-size:11px;font-weight:800;border-radius:6px;padding:1px 8px;margin-bottom:4px}
+.ntok{display:block;width:100%;margin-top:12px;border:0;border-radius:10px;background:#F0A500;color:#fff;font:inherit;font-weight:800;font-size:15px;padding:11px}.ntop.imp .ntok{background:var(--red)}
 .nt{font-size:14px;padding:7px 0;border-top:1px solid var(--line);white-space:pre-line;overflow-wrap:anywhere}
 .nt:first-of-type{border-top:0}
 .nt.imp{color:var(--red);font-weight:700}
@@ -187,9 +196,17 @@ function msgCard(){
   const un=(C.rooms||[]).filter(r=>r.lastAt&&r.lastBy!==C.me.uid&&((r.read||{})[C.me.uid]||0)<r.lastAt);
   return `<div class="hc"><h3>メッセージ <a href="chat.html">開く ›</a></h3>${un.length?un.slice(0,3).map(r=>`<a class="rvn" href="chat.html#${encodeURIComponent(r.id)}"><span>${esc(r.type==='group'?(r.title||'グループ'):((r.names||{})[r.members.find(u=>u!==C.me.uid)]||'メッセージ'))}</span><span class="new">未読</span></a>`).join('')+(un.length>3?`<div class="cnt0">ほか ${un.length-3}件</div>`:''):'<div class="cnt0">未読のメッセージはありません</div>'}</div>`;
 }
-function noticeCard(){
-  const L=(C.notices||[]).filter(n=>!n.date||n.date>=C.T).sort((a,b)=>(b.important?1:0)-(a.important?1:0)||(b.at||0)-(a.at||0)).slice(0,3);
-  return `<div class="hc"><h3>連絡事項 <a href="schedule.html">${C.isStaff||C.me.role!=='player'?'＋ 書く・すべて見る ›':'すべて見る ›'}</a></h3>${L.length?L.map(n=>`<div class="nt${n.important?' imp':''}">${n.important?'【重要】':''}${esc(n.text.length>80?n.text.slice(0,80)+'…':n.text)}</div>`).join(''):'<div class="cnt0">新しい連絡事項はありません</div>'}</div>`;
+let ntSeen=0;try{ntSeen=+localStorage.getItem('tmu-nt-seen')||0;}catch(e){}
+const ntLive=()=>(C.notices||[]).filter(n=>!n.date||n.date>=C.T).sort((a,b)=>(b.important?1:0)-(a.important?1:0)||(b.at||0)-(a.at||0));
+const ntWhen=n=>{if(!n.at)return '';const d=new Date(n.at);return `${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;};
+// 新着・重要の連絡事項は、いちばん上に大きく出す
+function noticeTop(){const L=ntLive().filter(n=>(n.at||0)>ntSeen).slice(0,3);if(!L.length)return '';const anyNew=true;
+  return `<div class="ntop${L.some(n=>n.important)?' imp':''}"><div class="nth"><span class="ic">📣</span>連絡事項${anyNew?'<span class="nnew">新着</span>':''}</div>
+${L.map(n=>`<div class="ntx${(n.at||0)>ntSeen?' unread':''}">${n.important?'<span class="nimp">重要</span>':''}<div class="tx">${esc(n.text)}</div><div class="by">${esc(n.byName||'')}　${ntWhen(n)}${n.date?`　〜${+n.date.slice(5,7)}/${+n.date.slice(8,10)}まで`:''}</div></div>`).join('')}
+${anyNew?'<button class="ntok" id="ntok">確認しました</button>':''}</div>`;}
+function noticeCard(){const top=new Set(ntLive().filter(n=>(n.at||0)>ntSeen).slice(0,3).map(n=>n.id));
+  const L=ntLive().filter(n=>!top.has(n.id)).slice(0,3);
+  return `<div class="hc"><h3>連絡事項 <a href="schedule.html">${C.isStaff||C.me.role!=='player'?'＋ 書く・すべて見る ›':'すべて見る ›'}</a></h3>${L.length?L.map(n=>`<div class="nt${n.important?' imp':''}">${n.important?'【重要】':''}${esc(n.text.length>80?n.text.slice(0,80)+'…':n.text)}</div>`).join(''):`<div class="cnt0">${top.size?'ほかの連絡事項はありません':'新しい連絡事項はありません'}</div>`}</div>`;
 }
 function reviewCard(){
   let seen={};try{seen=JSON.parse(localStorage.getItem('tmu-rv-seen')||'{}');}catch(e){}
@@ -201,6 +218,7 @@ function view(){
   const nm=C.isPlayer?(C.myName||'').split(/[\s　]/)[0]:(C.myName||'').split(/[\s　]/)[0];
   $('#main').innerHTML=`<div class="hi">${dateTxt}<b>${C.isPlayer?`${greet}、${esc(nm)}さん`:'今日のチーム'}</b></div>
 ${C.vision?C.vision.card(C.countdown,C.passion):''}
+${noticeTop()}
 ${C.isPlayer&&!C.isStaff?todoCard()+todayCard():todayCard()}
 ${C.isStaff?staffCard():''}
 ${C.isPlayer&&C.isStaff?todoCard():''}
@@ -210,6 +228,7 @@ ${reviewCard()}
 <p class="note" style="margin-top:14px">右上の ↻ を押すと最新になります。</p>`;
   const pe=$('#pend');if(pe)pe.onclick=()=>C.openUsers();
   const tm=$('#trm');if(tm)tm.onclick=e=>{e.preventDefault();C.showMenu((C.trPub||[])[0]);};
+  const ok=$('#ntok');if(ok)ok.onclick=()=>{ntSeen=Math.max(ntSeen,...(C.notices||[]).map(n=>n.at||0));try{localStorage.setItem('tmu-nt-seen',String(ntSeen));}catch(e){}if(window.TMU_setBadge)window.TMU_setBadge('home',0);view();};
   const vc=document.querySelector('[data-vision]');if(vc)vc.onclick=()=>C.vision.open();
 }
 window.TMU_onVision=view;
